@@ -12,6 +12,15 @@ export function JsonLd({ data }: Props) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJson(data) }} />;
 }
 
+function normalizePhoneE164(phone?: string | null): string | undefined {
+  if (!phone) return undefined;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return undefined;
+  if (digits.startsWith("62")) return `+${digits}`;
+  if (digits.startsWith("0")) return `+62${digits.slice(1)}`;
+  return `+${digits}`;
+}
+
 export async function OrganizationSchema() {
   const site = await getPublicSiteConfig();
   return <JsonLd data={{
@@ -22,7 +31,7 @@ export async function OrganizationSchema() {
     url: site.siteUrl,
     logo: site.siteLogo || undefined,
     image: site.seoOgImage || `${site.siteUrl}/opengraph-image`,
-    telephone: site.sitePhone ? `+${site.sitePhone.replace(/\D/g, "")}` : undefined,
+    telephone: normalizePhoneE164(site.sitePhone),
     email: site.siteEmail || undefined,
     address: {
       "@type": "PostalAddress",
@@ -33,18 +42,17 @@ export async function OrganizationSchema() {
     },
     areaServed: { "@type": "Country", name: "Indonesia" },
     priceRange: "$$",
-    sameAs: [],
   }} />;
 }
 
-export async function WebSiteSchema() {
+export async function WebSiteSchema({ inLanguage = "id-ID" }: { inLanguage?: string } = {}) {
   const site = await getPublicSiteConfig();
   return <JsonLd data={{
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: site.siteName,
     url: site.siteUrl,
-    inLanguage: "id-ID",
+    inLanguage,
     potentialAction: {
       "@type": "SearchAction",
       target: { "@type": "EntryPoint", urlTemplate: `${site.siteUrl}/products?q={search_term_string}` },
@@ -53,8 +61,8 @@ export async function WebSiteSchema() {
   }} />;
 }
 
-export function WebPageSchema({ name, description, url }: { name: string; description: string; url: string }) {
-  return <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name, description, url, inLanguage: "id-ID" }} />;
+export function WebPageSchema({ name, description, url, inLanguage = "id-ID" }: { name: string; description: string; url: string; inLanguage?: string }) {
+  return <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name, description, url, inLanguage }} />;
 }
 
 export function ProductSchema({ name, description, price, currency = "IDR", availability = "InStock", url, image, sku, mpn, gtin, brandName, condition, rating, reviewCount, inLanguage }: {
@@ -84,7 +92,9 @@ export function BreadcrumbSchema({ items }: { items: { name: string; url: string
   return <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url })) }} />;
 }
 
-export function ArticleSchema({ name, description, url, image, publishedAt, updatedAt, authorName, inLanguage }: { name: string; description: string; url: string; image?: string; publishedAt?: string; updatedAt?: string; authorName?: string; inLanguage?: string }) {
+export function ArticleSchema({ name, description, url, image, publishedAt, updatedAt, authorName, authorIsOrganization = false, publisherLogo, inLanguage }: { name: string; description: string; url: string; image?: string; publishedAt?: string; updatedAt?: string; authorName?: string; authorIsOrganization?: boolean; publisherLogo?: string; inLanguage?: string }) {
+  const resolvedAuthor = authorName || BRAND.name;
+  const isOrg = authorIsOrganization || resolvedAuthor === BRAND.name;
   return <JsonLd data={{
     "@context": "https://schema.org",
     "@type": "Article",
@@ -94,10 +104,31 @@ export function ArticleSchema({ name, description, url, image, publishedAt, upda
     ...(image ? { image: [image] } : {}),
     ...(publishedAt ? { datePublished: publishedAt } : {}),
     ...(updatedAt ? { dateModified: updatedAt } : {}),
-    author: { "@type": "Person", name: authorName || BRAND.name },
-    publisher: { "@type": "Organization", name: BRAND.name },
+    author: { "@type": isOrg ? "Organization" : "Person", name: resolvedAuthor },
+    publisher: {
+      "@type": "Organization",
+      name: BRAND.name,
+      ...(publisherLogo ? { logo: { "@type": "ImageObject", url: publisherLogo } } : {}),
+    },
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     inLanguage: inLanguage || "id-ID",
+  }} />;
+}
+
+export function ServiceSchema({ name, description, url, image, price, currency = "IDR", providerName, areaServed = "Indonesia", inLanguage = "id-ID" }: {
+  name: string; description: string; url: string; image?: string; price?: number; currency?: string; providerName?: string; areaServed?: string; inLanguage?: string;
+}) {
+  return <JsonLd data={{
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name,
+    description,
+    url,
+    ...(image ? { image: [image] } : {}),
+    provider: { "@type": "Organization", name: providerName || BRAND.name },
+    areaServed: { "@type": "Country", name: areaServed },
+    ...(price && price > 0 ? { offers: { "@type": "Offer", price, priceCurrency: currency, url } } : {}),
+    inLanguage,
   }} />;
 }
 

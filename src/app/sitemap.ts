@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/db";
-import { products, categories, articles, portfolio } from "@/db/schema";
+import { products, services, categories, articles, portfolio } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSiteUrl } from "@/lib/seo";
 
@@ -24,8 +24,9 @@ const staticPages: MetadataRoute.Sitemap = [
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
-    const [productList, categoryList, articleList, portfolioList] = await Promise.all([
+    const [productList, serviceList, categoryList, articleList, portfolioList] = await Promise.all([
       db.select({ slug: products.slug, updatedAt: products.updatedAt }).from(products).where(eq(products.isActive, true)),
+      db.select({ slug: services.slug, updatedAt: services.updatedAt }).from(services).where(eq(services.isActive, true)),
       db.select({ slug: categories.slug, updatedAt: categories.updatedAt }).from(categories).where(eq(categories.isActive, true)),
       db.select({ slug: articles.slug, updatedAt: articles.updatedAt }).from(articles).where(eq(articles.isPublished, true)),
       db.select({ slug: portfolio.slug, updatedAt: portfolio.updatedAt }).from(portfolio).where(eq(portfolio.isActive, true)),
@@ -33,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...staticPages,
       ...productList.map((p) => ({ url: `${BASE_URL}/products/${encodeURIComponent(p.slug)}`, lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.8 })),
+      ...serviceList.map((s) => ({ url: `${BASE_URL}/services/${encodeURIComponent(s.slug)}`, lastModified: s.updatedAt, changeFrequency: "weekly" as const, priority: 0.8 })),
       ...categoryList.map((c) => ({ url: `${BASE_URL}/products/category/${encodeURIComponent(c.slug)}`, lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
       ...articleList.map((a) => ({ url: `${BASE_URL}/blog/${encodeURIComponent(a.slug)}`, lastModified: a.updatedAt, changeFrequency: "weekly" as const, priority: 0.6 })),
       ...portfolioList.map((p) => ({ url: `${BASE_URL}/portfolio/${encodeURIComponent(p.slug)}`, lastModified: p.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),

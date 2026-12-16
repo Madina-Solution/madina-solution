@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { orders, media, auditLogs, payments } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const proofSchema = z.object({ proofUrl: z.string().url() });
+const proofSchema = z.object({
+  proofUrl: z.string().min(1).max(1000).refine(
+    (url) => url.startsWith("https://") || url.startsWith("/uploads/"),
+    "URL bukti transfer harus menggunakan HTTPS atau path upload resmi"
+  ),
+});
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,7 +30,16 @@ export async function PATCH(request: NextRequest, context: Ctx) {
       return NextResponse.json({ success: false, error: { code: "UNAUTHORIZED", message: "Silakan login untuk mengunggah bukti transfer" } }, { status: 401 });
     }
 
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = await checkRateLimit(`proof:${session.userId}:${ip}`, RATE_LIMITS.upload);
+    if (!rl.allowed) {
+      return NextResponse.json({ success: false, error: { code: "RATE_LIMITED", message: "Terlalu banyak percobaan. Silakan tunggu sebentar." } }, { status: 429 });
+    }
+
     const { id: orderId } = await context.params;
+    if (!z.string().uuid().safeParse(orderId).success) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "ID pesanan tidak valid" } }, { status: 400 });
+    }
     const body = await request.json();
     const parsed = proofSchema.safeParse(body);
     if (!parsed.success) {
@@ -52,7 +67,7 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     const uploadedAt = new Date();
     const [updated] = await db.update(orders).set({ paymentProof: parsed.data.proofUrl, updatedAt: uploadedAt }).where(eq(orders.id, orderId)).returning();
 
-    const [existingPayment] = await db.select().from(payments).where(and(eq(payments.orderId, orderId), eq(payments.provider, "manual"))).orderBy(payments.createdAt).limit(1);
+    const [existingPayment] = await db.select().from(payments).where(and(eq(payments.orderId, orderId), eq(payments.provider, "manual"))).orderBy(desc(payments.createdAt)).limit(1);
     if (existingPayment) {
       if (existingPayment.status !== "paid") {
         await db.update(payments).set({

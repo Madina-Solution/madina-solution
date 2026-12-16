@@ -1,16 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
-import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
+import { eq, and, sql, or, isNull, lt } from "drizzle-orm";
 import { checkoutSchema } from "@/lib/validations/checkout";
 import { generateOrderNumber } from "@/lib/order-number";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import type { ProductOption } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = await checkRateLimit(`orders:${ip}`, { windowMs: 60 * 1000, maxRequests: 10 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: { code: "RATE_LIMITED", message: "Terlalu banyak permintaan pesanan. Silakan coba lagi sebentar." } },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
 
     // 1. Validate payload
@@ -90,7 +100,8 @@ export async function POST(request: NextRequest) {
           if (option.type === "file" && item.selectedOptions[option.key]) designFiles.push(item.selectedOptions[option.key]);
         }
 
-        if (designFiles.length > 0 && session) {
+        if (designFiles.length > 0) {
+          if (!session) return NextResponse.json({ success: false, error: { code: "UNAUTHORIZED", message: "Silakan login untuk melampirkan file desain" } }, { status: 401 });
           const owned = await db.select({ url: media.url }).from(media).where(and(eq(media.userId, session.userId), eq(media.purpose, "customer_upload"), eq(media.status, "uploaded")));
           const allowed = new Set(owned.map((m) => m.url));
           if (designFiles.some((url) => !allowed.has(url))) return NextResponse.json({ success: false, error: { code: "INVALID_UPLOAD_REFERENCE", message: "Salah satu file lampiran tidak valid atau bukan milik akun Anda" } }, { status: 400 });
@@ -118,7 +129,8 @@ export async function POST(request: NextRequest) {
           }
           if (option.type === "file" && item.selectedOptions[option.key]) designFiles.push(item.selectedOptions[option.key]);
         }
-        if (designFiles.length > 0 && session) {
+        if (designFiles.length > 0) {
+          if (!session) return NextResponse.json({ success: false, error: { code: "UNAUTHORIZED", message: "Silakan login untuk melampirkan file desain" } }, { status: 401 });
           const owned = await db.select({ url: media.url }).from(media).where(and(eq(media.userId, session.userId), eq(media.purpose, "customer_upload"), eq(media.status, "uploaded")));
           const allowed = new Set(owned.map((m) => m.url));
           if (designFiles.some((url) => !allowed.has(url))) return NextResponse.json({ success: false, error: { code: "INVALID_UPLOAD_REFERENCE", message: "Salah satu file lampiran tidak valid atau bukan milik akun Anda" } }, { status: 400 });
@@ -149,25 +161,37 @@ export async function POST(request: NextRequest) {
       resolvedShippingMethodId = shippingMethod.id;
     }
 
-    // Apply coupon if provided
+    // Validate coupon rules strictly (startDate, endDate, minPurchase, usageLimit).
+    // Usage count increment runs atomically inside the order transaction below.
     let orderDiscount = 0;
     let couponId: string | null = null;
     if (data.couponCode) {
-      const { coupons: couponsTable } = await import("@/db/schema");
-      const { eq: eqOp, and: andOp } = await import("drizzle-orm");
-      const [coupon] = await db.select().from(couponsTable).where(andOp(eqOp(couponsTable.code, data.couponCode.toUpperCase()), eqOp(couponsTable.isActive, true))).limit(1);
-      if (coupon) {
-        if (coupon.discountType === "percentage") {
-          orderDiscount = (orderSubtotal * Number(coupon.discountValue)) / 100;
-          if (coupon.maxDiscount) orderDiscount = Math.min(orderDiscount, Number(coupon.maxDiscount));
-        } else {
-          orderDiscount = Number(coupon.discountValue);
-        }
-        orderDiscount = Math.min(orderDiscount, orderSubtotal);
-        couponId = coupon.id;
-        // Increment usage
-        await db.update(couponsTable).set({ usageCount: (coupon.usageCount || 0) + 1 }).where(eqOp(couponsTable.id, coupon.id));
+      const normalizedCode = data.couponCode.trim().toUpperCase();
+      const [coupon] = await db.select().from(coupons).where(and(eq(coupons.code, normalizedCode), eq(coupons.isActive, true))).limit(1);
+      if (!coupon) {
+        return NextResponse.json({ success: false, error: { code: "INVALID_COUPON", message: "Kupon tidak ditemukan atau tidak aktif" } }, { status: 400 });
       }
+      const now = new Date();
+      if (coupon.startDate && new Date(coupon.startDate) > now) {
+        return NextResponse.json({ success: false, error: { code: "COUPON_NOT_STARTED", message: "Kupon belum berlaku" } }, { status: 400 });
+      }
+      if (coupon.endDate && new Date(coupon.endDate) < now) {
+        return NextResponse.json({ success: false, error: { code: "COUPON_EXPIRED", message: "Kupon sudah kedaluwarsa" } }, { status: 400 });
+      }
+      if (coupon.usageLimit !== null && coupon.usageLimit !== undefined && (coupon.usageCount || 0) >= coupon.usageLimit) {
+        return NextResponse.json({ success: false, error: { code: "COUPON_LIMIT_REACHED", message: "Kupon sudah mencapai batas penggunaan" } }, { status: 400 });
+      }
+      if (coupon.minPurchase && orderSubtotal < Number(coupon.minPurchase)) {
+        return NextResponse.json({ success: false, error: { code: "COUPON_MIN_PURCHASE", message: `Minimum pembelian untuk kupon ini adalah ${coupon.minPurchase}` } }, { status: 400 });
+      }
+      if (coupon.discountType === "percentage") {
+        orderDiscount = (orderSubtotal * Number(coupon.discountValue)) / 100;
+        if (coupon.maxDiscount) orderDiscount = Math.min(orderDiscount, Number(coupon.maxDiscount));
+      } else {
+        orderDiscount = Number(coupon.discountValue);
+      }
+      orderDiscount = Math.min(orderDiscount, orderSubtotal);
+      couponId = coupon.id;
     }
 
     const orderTotal = orderSubtotal - orderDiscount + shippingCost;
@@ -176,6 +200,17 @@ export async function POST(request: NextRequest) {
     const orderNumber = await generateOrderNumber();
 
     const result = await db.transaction(async (tx) => {
+      if (couponId) {
+        const [updatedCoupon] = await tx
+          .update(coupons)
+          .set({ usageCount: sql`COALESCE(${coupons.usageCount}, 0) + 1`, updatedAt: new Date() })
+          .where(and(eq(coupons.id, couponId), or(isNull(coupons.usageLimit), lt(sql`COALESCE(${coupons.usageCount}, 0)`, coupons.usageLimit))))
+          .returning({ id: coupons.id });
+        if (!updatedCoupon) {
+          throw new Error("COUPON_LIMIT_REACHED");
+        }
+      }
+
       // Create order
       const [newOrder] = await tx
         .insert(orders)
@@ -260,7 +295,7 @@ export async function POST(request: NextRequest) {
           orderNumber,
           itemCount: validatedItems.length,
           total: orderTotal,
-          customerEmail: data.customer.email,
+          customerEmail: accountUser?.email || data.customer.email,
         },
       });
 
@@ -288,6 +323,12 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "COUPON_LIMIT_REACHED") {
+      return NextResponse.json(
+        { success: false, error: { code: "COUPON_LIMIT_REACHED", message: "Kupon sudah mencapai batas penggunaan" } },
+        { status: 400 }
+      );
+    }
     console.error("Order creation error:", error);
     return NextResponse.json(
       { success: false, error: { code: "SERVER_ERROR", message: "Gagal membuat pesanan. Silakan coba lagi." } },

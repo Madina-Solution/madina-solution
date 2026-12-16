@@ -15,6 +15,7 @@ type RelatedProduct = {
   basePrice: string;
   unit: string | null;
   rating: string | null;
+  reviewCount?: number;
 };
 
 type Props = {
@@ -53,12 +54,13 @@ export function RelatedProducts({ products }: Props) {
                   <h3 className="font-semibold text-dark group-hover:text-primary">
                     {product.name}
                   </h3>
-                  <div className="mt-2 flex items-center gap-1">
-                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                    <span className="text-sm font-medium">
-                      {product.rating || "0"}
-                    </span>
-                  </div>
+                  {Number(product.rating || 0) > 0 && (product.reviewCount ?? 0) > 0 ? (
+                    <div className="mt-2 flex items-center gap-1">
+                      <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                      <span className="text-sm font-medium">{product.rating}</span>
+                      <span className="text-xs text-dark-400">({product.reviewCount})</span>
+                    </div>
+                  ) : null}
                   <div className="mt-2 flex items-baseline gap-1">
                     <span className="text-lg font-bold text-primary">
                       {formatCurrency(Number(product.basePrice))}

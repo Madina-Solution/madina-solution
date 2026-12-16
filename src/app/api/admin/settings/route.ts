@@ -57,10 +57,28 @@ export async function PUT(request: NextRequest) {
     const entries = Object.entries(parsed.data).filter(([k]) => !k.startsWith("_"));
     const unknownKeys = entries.map(([key]) => key).filter((key) => !ALLOWED_SETTING_KEYS.has(key));
     if (unknownKeys.length) return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: `Pengaturan tidak dikenal: ${unknownKeys.join(", ")}` } }, { status: 400 });
-    const mapValue = entries.find(([k]) => k === "maps_embed_url");
-    if (mapValue) {
-      const raw = mapValue[1] && typeof mapValue[1] === "object" && "value" in (mapValue[1] as Record<string, unknown>) ? (mapValue[1] as Record<string, unknown>).value : mapValue[1];
-      if (typeof raw !== "string" || (raw && !/^https:\/\/www\.google\.com\/maps\/embed/i.test(raw))) return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "URL Google Maps embed tidak valid" } }, { status: 400 });
+    const unwrapSetting = (val: unknown) =>
+      val && typeof val === "object" && "value" in (val as Record<string, unknown>)
+        ? (val as Record<string, unknown>).value
+        : val;
+
+    const URL_KEYS = new Set(["site_url", "site_logo", "site_icon", "seo_og_image", "hero_image"]);
+    for (const [key, value] of entries) {
+      const raw = unwrapSetting(value);
+      if (key === "maps_embed_url") {
+        if (typeof raw !== "string" || (raw && !/^https:\/\/www\.google\.com\/maps\/embed/i.test(raw))) {
+          return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "URL Google Maps embed tidak valid" } }, { status: 400 });
+        }
+      } else if (URL_KEYS.has(key) && typeof raw === "string" && raw.trim()) {
+        const trimmed = raw.trim();
+        if (!trimmed.startsWith("/") && !/^https?:\/\//i.test(trimmed)) {
+          return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: `URL tidak valid untuk ${key}` } }, { status: 400 });
+        }
+      } else if (key === "adsense_client" && typeof raw === "string" && raw.trim() && !/^ca-pub-\d{10,20}$/.test(raw.trim())) {
+        return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Format AdSense Client ID harus ca-pub-..." } }, { status: 400 });
+      } else if (key === "adsense_publisher_id" && typeof raw === "string" && raw.trim() && !/^(ca-)?pub-\d{10,20}$/.test(raw.trim())) {
+        return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Format AdSense Publisher ID tidak valid" } }, { status: 400 });
+      }
     }
 
     for (const [key, value] of entries) {

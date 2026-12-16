@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { getEmailProvider } from "@/lib/notifications/email-provider";
+import { getSiteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     await db.insert(passwordResetTokens).values({ userId: user.id, tokenHash, expiresAt });
 
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const baseUrl = getSiteUrl();
     const resetUrl = `${baseUrl.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(rawToken)}`;
     const provider = getEmailProvider();
     await provider.send({

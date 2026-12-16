@@ -3,8 +3,9 @@ import { db } from "@/db";
 import { orders, payments } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
-import { PaymentService } from "@/lib/payment/service";
+import { PaymentService, ManualPaymentModeError } from "@/lib/payment/service";
 import { hasPermission } from "@/lib/auth/permissions";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const { id: orderId } = await context.params;
+    if (!z.string().uuid().safeParse(orderId).success) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "ID pesanan tidak valid" } }, { status: 400 });
+    }
 
     // Verify ownership or an explicit payment-read permission.
     const isAdmin = hasPermission(session.role, "payments.read");
@@ -65,6 +69,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     const { id: orderId } = await context.params;
+    if (!z.string().uuid().safeParse(orderId).success) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "ID pesanan tidak valid" } }, { status: 400 });
+    }
 
     // Verify ownership
     const orderResult = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
@@ -97,6 +104,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       },
     });
   } catch (error) {
+    if (error instanceof ManualPaymentModeError) {
+      return NextResponse.json({ success: false, error: { code: "MANUAL_PAYMENT_MODE", message: error.message } }, { status: 400 });
+    }
     console.error("Create payment error:", error);
     return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal membuat pembayaran" } }, { status: 500 });
   }

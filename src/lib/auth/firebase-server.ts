@@ -29,9 +29,11 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<FirebaseId
   if (!authTime) throw new Error("Firebase auth_time tidak valid");
 
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
+  const emailVerified = payload.email_verified === true;
   const name = typeof payload.name === "string" && payload.name.trim() ? payload.name : email.split("@")[0] || "Customer";
   const picture = typeof payload.picture === "string" ? payload.picture : null;
   if (!email) throw new Error("Akun Firebase tidak memiliki email");
+  if (!emailVerified) throw new Error("Email akun Firebase belum diverifikasi");
 
   return { uid: payload.sub, email, name, picture };
 }

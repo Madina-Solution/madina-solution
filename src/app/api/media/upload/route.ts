@@ -6,12 +6,14 @@ import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getStorageProvider } from "@/lib/media/storage";
 import { validateFile, sanitizeFilename } from "@/lib/media/validation";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import type { MediaPurpose, MediaVisibility } from "@/lib/media/types";
 
 export const dynamic = "force-dynamic";
 
 const VALID_PURPOSES: MediaPurpose[] = ["order_asset", "design_revision", "customer_upload", "production_asset", "portfolio", "avatar", "product_image", "service_image", "category_image", "article_image", "content_image", "testimonial_avatar", "site_hero", "site_logo", "site_app_icon"];
 const CONTENT_PURPOSES = new Set<MediaPurpose>(["product_image", "service_image", "category_image", "article_image", "content_image", "portfolio", "testimonial_avatar", "site_hero", "site_logo"]);
+const PRIVATE_ONLY_PURPOSES = new Set<MediaPurpose>(["customer_upload", "order_asset", "design_revision", "production_asset"]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,12 +25,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = await checkRateLimit(`upload:${session.userId}:${ip}`, RATE_LIMITS.upload);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: { code: "RATE_LIMITED", message: "Terlalu banyak upload. Silakan tunggu sebentar." } },
+        { status: 429 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const purpose = (formData.get("purpose") as string) || "order_asset";
     const orderId = formData.get("orderId") as string | null;
     const revisionId = formData.get("revisionId") as string | null;
-    const visibility = (formData.get("visibility") as string) || "private";
+    const requestedVisibility = (formData.get("visibility") as string) || "private";
+    const visibility: MediaVisibility = PRIVATE_ONLY_PURPOSES.has(purpose as MediaPurpose)
+      ? "private"
+      : requestedVisibility === "public"
+        ? "public"
+        : "private";
 
     if (!file) {
       return NextResponse.json(
@@ -50,6 +66,20 @@ export async function POST(request: NextRequest) {
       }
     } else if (CONTENT_PURPOSES.has(purpose as MediaPurpose) && !hasPermission(session.role, "media.upload")) {
       return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Role ini tidak memiliki akses upload konten" } }, { status: 403 });
+    }
+
+    // Restrict SVG uploads to privileged content/settings roles to prevent stored XSS via customer-uploaded SVGs.
+    if (file.type === "image/svg+xml" || /\.svg$/i.test(file.name)) {
+      const canUploadSvg =
+        (purpose === "site_logo" || purpose === "site_app_icon")
+          ? hasPermission(session.role, "settings.update")
+          : CONTENT_PURPOSES.has(purpose as MediaPurpose) && hasPermission(session.role, "media.upload");
+      if (!canUploadSvg) {
+        return NextResponse.json(
+          { success: false, error: { code: "UNSUPPORTED_FILE_TYPE", message: "File SVG hanya diizinkan untuk aset branding/konten admin. Gunakan PNG, JPG, PDF, atau EPS." } },
+          { status: 400 }
+        );
+      }
     }
 
     // Ownership / role checks for contextual uploads. Never trust orderId or revisionId from the client.
@@ -93,6 +123,19 @@ export async function POST(request: NextRequest) {
       }
       if (orderId && revision.orderId !== orderId) {
         return NextResponse.json({ success: false, error: { code: "INVALID_CONTEXT", message: "Revisi tidak terkait dengan pesanan yang dipilih" } }, { status: 400 });
+      }
+      if (!orderId) {
+        const [revOrder] = await db.select({
+          userId: orders.userId,
+          assignedDesigner: orders.assignedDesigner,
+          assignedProduction: orders.assignedProduction,
+        }).from(orders).where(eq(orders.id, revision.orderId)).limit(1);
+        const isRevOwner = revOrder?.userId === session.userId;
+        const isRevDesigner = revOrder?.assignedDesigner === session.userId || revision.designerId === session.userId;
+        const isRevProduction = revOrder?.assignedProduction === session.userId;
+        if (!isRevOwner && !isRevDesigner && !isRevProduction && !hasPermission(session.role, "orders.read")) {
+          return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Anda tidak memiliki akses ke revisi pesanan ini" } }, { status: 403 });
+        }
       }
       if (purpose === "design_revision" && revision.designerId && revision.designerId !== session.userId && !hasPermission(session.role, "design.create")) {
         return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak memiliki akses ke revisi desain ini" } }, { status: 403 });

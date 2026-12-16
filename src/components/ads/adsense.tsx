@@ -48,5 +48,5 @@ export function AdSenseUnit({ client, slot, format = "auto", responsive = true, 
     return () => window.clearTimeout(timer);
   }, [allowed, client, pushAd, slot]);
   if (!allowed || !client || !slot) return null;
-  return <div className={className} aria-label={label}><div className="mb-1 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-dark-400">{label}</div><ins className="adsbygoogle block min-h-[90px] w-full overflow-hidden" style={{ display: "block" }} data-ad-client={client} data-ad-slot={slot} data-ad-format={format} data-full-width-responsive={responsive ? "true" : "false"} /></div>;
+  return <div className={className ? `min-h-[112px] ${className}` : "min-h-[112px]"} aria-label={label}><div className="mb-1 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-dark-400">{label}</div><ins className="adsbygoogle block min-h-[90px] w-full overflow-hidden" style={{ display: "block" }} data-ad-client={client} data-ad-slot={slot} data-ad-format={format} data-full-width-responsive={responsive ? "true" : "false"} /></div>;
 }

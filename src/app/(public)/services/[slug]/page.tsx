@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { BRAND } from "@/lib/constants";
-import { BreadcrumbSchema, CreativeWorkSchema } from "@/components/seo/json-ld";
+import { BreadcrumbSchema, ServiceSchema } from "@/components/seo/json-ld";
 import { buildPageMetadata, getSiteUrl } from "@/lib/seo";
 import { getLocale } from "next-intl/server";
 import { resolveLocalizedService } from "@/lib/localized-content";
@@ -25,7 +25,7 @@ export const revalidate = 60;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const result = await db.select({ name: services.name, shortDescription: services.shortDescription }).from(services).where(eq(services.slug, slug)).limit(1);
+  const result = await db.select({ name: services.name, shortDescription: services.shortDescription }).from(services).where(and(eq(services.slug, slug), eq(services.isActive, true))).limit(1);
   if (!result[0]) return { title: "Layanan Tidak Ditemukan" };
   return buildPageMetadata({ title: result[0].name, description: result[0].shortDescription || `Layanan ${result[0].name} dari Madina Solution`, path: `/services/${encodeURIComponent(slug)}` });
 }
@@ -56,7 +56,7 @@ export default async function ServiceDetailPage({ params }: Props) {
         { name: service.name, url: `${siteUrl}/services/${service.slug}` },
       ]} />
 
-      <CreativeWorkSchema name={service.name} description={service.shortDescription || service.description || `Layanan ${service.name}`} url={pageUrl} image={service.thumbnail || undefined} />
+      <ServiceSchema name={service.name} description={service.shortDescription || service.description || `Layanan ${service.name}`} url={pageUrl} image={service.thumbnail || undefined} price={Number(service.startingPrice || 0)} inLanguage={locale === "en" ? "en-US" : "id-ID"} />
 
       <div className="py-12 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 lg:px-6">

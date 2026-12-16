@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { PaymentProvider, CreatePaymentInput, PaymentResult, WebhookEvent } from "./types";
 
 const API_BASE = "https://api.xendit.co";
@@ -43,9 +44,15 @@ export class XenditProvider implements PaymentProvider {
   }
 
   async verifyWebhook(request: Request): Promise<WebhookEvent> {
+    const expectedToken = process.env.XENDIT_WEBHOOK_VERIFICATION_TOKEN;
+    if (!expectedToken) throw new Error("XENDIT_WEBHOOK_VERIFICATION_TOKEN is required");
+    const callbackToken = request.headers.get("x-callback-token") || "";
+    const receivedBuf = Buffer.from(callbackToken);
+    const expectedBuf = Buffer.from(expectedToken);
+    if (!callbackToken || receivedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(receivedBuf, expectedBuf)) {
+      throw new Error("Invalid Xendit callback token");
+    }
     const body = (await request.json()) as Record<string, unknown>;
-    const callbackToken = request.headers.get("x-callback-token");
-    if (!callbackToken || callbackToken !== this.secret) throw new Error("Invalid Xendit callback token");
     const status = mapStatus(String(body.status || ""));
     const providerPaymentId = String(body.id || "");
     return { eventId: String(body.event_id || `${providerPaymentId}:${String(body.status || "")}:${String(body.paid_at || body.updated || "")}`), eventType: String(body.status || "invoice.update"), providerPaymentId, status, amount: Number(body.amount || 0), paidAt: status === "paid" && body.paid_at ? new Date(String(body.paid_at)) : undefined, metadata: body };

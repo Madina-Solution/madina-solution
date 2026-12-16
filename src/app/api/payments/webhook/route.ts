@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PaymentService } from "@/lib/payment/service";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = await checkRateLimit(`webhook:${ip}`, RATE_LIMITS.webhook);
+    if (!rl.allowed) {
+      return NextResponse.json({ success: false, error: "Too many webhook requests" }, { status: 429 });
+    }
     const service = new PaymentService();
     const { processed } = await service.processWebhook(request);
     return NextResponse.json({ success: true, processed });

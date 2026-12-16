@@ -14,7 +14,7 @@ export async function Testimonials() {
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">Testimoni</span>
           <h2 className="mt-3 text-3xl font-bold text-white sm:text-4xl lg:text-5xl">Apa Kata Mereka</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-300">Testimoni pelanggan dikelola melalui database sehingga terus bisa diperbarui dari dashboard.</p>
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-300">Cerita dan pengalaman klien yang telah bekerja sama bersama tim desain dan produksi kami.</p>
         </div>
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {items.map((t) => (

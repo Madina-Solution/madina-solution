@@ -21,7 +21,7 @@ export default async function HomePage() {
       <OrganizationSchema />
       <WebSiteSchema />
       <WebPageSchema name={site.siteName} description={site.seoDescription || site.siteTagline} url={site.siteUrl} />
-      <main className="min-h-screen">
+      <div className="min-h-screen">
         <Hero />
         <Services />
         <FeaturedProducts />
@@ -30,7 +30,7 @@ export default async function HomePage() {
         <Testimonials />
         <FAQ />
         <CTA />
-      </main>
+      </div>
     </>
   );
 }

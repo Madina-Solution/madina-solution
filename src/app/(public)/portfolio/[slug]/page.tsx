@@ -53,7 +53,7 @@ export default async function PortfolioDetailPage({ params }: Props) {
       <BreadcrumbSchema items={[{ name: "Beranda", url: siteUrl }, { name: "Portfolio", url: `${siteUrl}/portfolio` }, { name: item.title, url: pageUrl }]} />
       <CreativeWorkSchema name={item.title} description={item.description || `Portfolio ${item.title}`} url={pageUrl} image={item.thumbnail || undefined} client={item.client || undefined} />
       <div className="bg-white">
-      <main className="mx-auto max-w-7xl px-4 py-10 lg:px-6 lg:py-16">
+      <div className="mx-auto max-w-7xl px-4 py-10 lg:px-6 lg:py-16">
         <nav className="mb-8 flex items-center gap-2 text-sm text-dark-500"><Link href="/" className="hover:text-primary">Beranda</Link><ChevronRight className="h-4 w-4" /><Link href="/portfolio" className="hover:text-primary">Portfolio</Link><ChevronRight className="h-4 w-4" /><span className="font-medium text-dark">{item.title}</span></nav>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)] lg:items-start">
           <div>
@@ -70,7 +70,7 @@ export default async function PortfolioDetailPage({ params }: Props) {
         </div>
 
         {related.length > 0 && <section className="mt-20 border-t border-dark-100 pt-12"><div className="flex items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Explore more</p><h2 className="mt-2 text-2xl font-bold text-dark sm:text-3xl">Portfolio lainnya</h2></div><Link href="/portfolio" className="hidden text-sm font-semibold text-primary sm:inline-flex">Lihat semua <ExternalLink className="ml-1 h-4 w-4" /></Link></div><div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{related.map((relatedItem) => <Link key={relatedItem.id} href={`/portfolio/${relatedItem.slug}`}><Card className="group h-full overflow-hidden border-dark-100 transition-all hover:-translate-y-1 hover:shadow-premium"><div className="relative aspect-[4/3] bg-dark-50">{relatedItem.thumbnail ? <SiteImage src={relatedItem.thumbnail} alt={relatedItem.title} fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover transition-transform duration-500 group-hover:scale-105" /> : <MediaPlaceholder />}</div><CardContent className="p-4"><h3 className="font-semibold text-dark group-hover:text-primary">{relatedItem.title}</h3><p className="mt-1 text-xs text-dark-500">{relatedItem.client || relatedItem.category || "Madina Solution"}</p></CardContent></Card></Link>)}</div></section>}
-      </main>
+      </div>
       </div>
     </>
   );

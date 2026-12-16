@@ -68,7 +68,7 @@ export default async function BlogPage({ searchParams }: Props) {
         </div>
       </section>
 
-      <main className="mx-auto max-w-7xl px-4 pt-10 lg:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-10 lg:px-6">
         {featured ? <section className="grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]">
           <Link href={`/blog/${featured.slug}`} className="group overflow-hidden rounded-3xl border border-dark-100 bg-white shadow-sm">
             <div className="relative aspect-[16/9] overflow-hidden bg-dark-100">{featured.thumbnail ? <SiteImage src={featured.thumbnail} alt={featured.title} fill priority sizes="(max-width: 1024px) 100vw, 70vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"/> : <MediaPlaceholder/>}<div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-dark">{t("featured")}</div></div>
@@ -78,7 +78,7 @@ export default async function BlogPage({ searchParams }: Props) {
         </section> : <div className="py-24 text-center"><FileText className="mx-auto h-12 w-12 text-dark-300"/><h2 className="mt-4 text-xl font-bold text-dark">{t("emptyTitle")}</h2><p className="mt-2 text-dark-500">{t("emptyText")}</p></div>}
 
         {rest.length > 3 && <section className="mt-14"><div className="flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-primary">{t("latestLabel")}</p><h2 className="mt-1 text-2xl font-black text-dark">{t("latestTitle")}</h2></div><span className="text-sm text-dark-400">{t("articleCount", { count: rest.length })}</span></div><div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{rest.slice(3).map((article) => <Link key={article.id} href={`/blog/${article.slug}`} className="group overflow-hidden rounded-2xl border border-dark-100 bg-white shadow-sm"><div className="relative aspect-[16/9] overflow-hidden bg-dark-100">{article.thumbnail ? <SiteImage src={article.thumbnail} alt={article.title} fill sizes="(max-width: 1024px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"/> : <MediaPlaceholder/>}</div><div className="p-5">{article.category && <Badge variant="secondary">{article.category}</Badge>}<h3 className="mt-3 line-clamp-2 text-lg font-bold text-dark group-hover:text-primary">{article.title}</h3>{articleExcerpt(article.excerpt, article.content) && <p className="mt-2 line-clamp-2 text-sm text-dark-500">{articleExcerpt(article.excerpt, article.content)}</p>}<div className="mt-4 flex items-center justify-between text-xs text-dark-400"><span>{article.publishedAt ? formatDate(article.publishedAt, locale) : formatDate(article.createdAt, locale)}</span><span className="flex items-center gap-1">{t("read")} <ArrowRight className="h-3.5 w-3.5"/></span></div></div></Link>)}</div></section>}
-      </main>
+      </div>
     </div>
   );
 }

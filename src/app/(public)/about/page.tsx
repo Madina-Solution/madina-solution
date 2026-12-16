@@ -42,7 +42,7 @@ export default async function AboutPage() {
   const rawSince = site.business_since;
   const sinceValue = rawSince && typeof rawSince === "object" && "value" in rawSince ? (rawSince as { value?: unknown }).value : rawSince;
   const since = typeof sinceValue === "string" ? sinceValue : "2016";
-  const milestones = [{ year: since, title: "Awal Perjalanan", description: "Madina Solution membangun layanan kreatif dari Temanggung" }, { year: String(Number(since) + 3), title: `${stats.products}+ Produk`, description: "Katalog bertumbuh untuk melayani beragam kebutuhan bisnis" }, { year: String(Number(since) + 6), title: `${stats.services}+ Layanan`, description: "Layanan desain, printing, branding, dan advertising terintegrasi" }, { year: String(new Date().getFullYear()), title: `${stats.testimonials}+ Testimoni`, description: "Konten pelanggan terus diperbarui melalui database platform" }];
+  const milestones = [{ year: since, title: "Awal Perjalanan", description: "Madina Solution membangun layanan kreatif dari Temanggung" }, { year: String(Number(since) + 3), title: `${stats.products}+ Produk`, description: "Katalog bertumbuh untuk melayani beragam kebutuhan bisnis" }, { year: String(Number(since) + 6), title: `${stats.services}+ Layanan`, description: "Layanan desain, printing, branding, dan advertising terintegrasi" }, { year: String(new Date().getFullYear()), title: `${stats.testimonials}+ Testimoni`, description: "Kepercayaan pelanggan terus tumbuh melalui proyek yang dikerjakan bersama" }];
   return (
     <div className="py-12 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">

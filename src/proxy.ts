@@ -12,13 +12,13 @@ function getContentSecurityPolicy(): string {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.googletagmanager.com https://www.gstatic.com",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://www.google.com https://*.googleusercontent.com",
-    "font-src 'self' data:",
+    "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://fundingchoicesmessages.google.com https://ep2.adtrafficquality.google https://www.googletagmanager.com https://www.gstatic.com https://*.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://www.google.com https://*.googleusercontent.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google-analytics.com https://ep1.adtrafficquality.google https://pagead2.googlesyndication.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
     "media-src 'self' blob: https://res.cloudinary.com",
-    "connect-src 'self' https://*.googleapis.com https://www.google-analytics.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.sentry.io",
-    "frame-src 'self' https://googleads.g.doubleclick.net https://accounts.google.com https://*.firebaseapp.com https://*.google.com",
+    "connect-src 'self' https://*.googleapis.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://fundingchoicesmessages.google.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://*.googleadservices.com https://*.sentry.io",
+    "frame-src 'self' https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://fundingchoicesmessages.google.com https://ep2.adtrafficquality.google https://accounts.google.com https://*.firebaseapp.com https://*.google.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     "upgrade-insecure-requests",
@@ -38,7 +38,7 @@ export async function proxy(request: NextRequest) {
       target.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
       target.headers.set("Content-Security-Policy", getContentSecurityPolicy());
     }
-    if (pathname.startsWith("/admin") || pathname.startsWith("/account") || pathname === "/cart" || pathname === "/checkout" || pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
+    if (pathname.startsWith("/api/") || pathname.startsWith("/admin") || pathname.startsWith("/account") || pathname === "/cart" || pathname === "/checkout" || pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
       target.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     }
     return target;

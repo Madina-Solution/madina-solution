@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { db } from "@/db";
 import { categories, productPricingTiers, products, reviews, users } from "@/db/schema";
-import { and, count, desc, eq, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +36,7 @@ import { RelatedProducts } from "./related-products";
 import { ProductSchema, BreadcrumbSchema } from "@/components/seo/json-ld";
 import { AdSenseUnit } from "@/components/ads/adsense";
 import { getPublicSiteConfig } from "@/lib/site-config";
-import { buildPageMetadata } from "@/lib/seo";
+import { buildPageMetadata, getSiteUrl } from "@/lib/seo";
 import { ReviewForm } from "./review-form";
 import type { ProductAdminMetadata, ProductOption } from "@/db/schema";
 import { resolveLocalizedProduct } from "@/lib/localized-content";
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       metadata: products.metadata,
     })
     .from(products)
-    .where(eq(products.slug, slug))
+    .where(and(eq(products.slug, slug), eq(products.isActive, true)))
     .limit(1);
 
   if (!product) return { title: "Produk Tidak Ditemukan" };
@@ -91,7 +91,7 @@ function StarRating({ value, size = "sm" }: { value: number; size?: "sm" | "md" 
 
 export default async function ProductDetailPage({ params }: Props) {
   const { slug } = await params;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://madinasolution.web.app";
+  const siteUrl = getSiteUrl();
   const [rawLocale, t] = await Promise.all([getLocale(), getTranslations("ProductDetail")]);
   const locale = rawLocale as AppLocale;
 
@@ -159,7 +159,6 @@ export default async function ProductDetailPage({ params }: Props) {
             thumbnail: products.thumbnail,
             basePrice: products.basePrice,
             unit: products.unit,
-            rating: products.rating,
           })
           .from(products)
           .where(and(eq(products.categoryId, product.categoryId), ne(products.id, product.id), eq(products.isActive, true)))
@@ -171,6 +170,28 @@ export default async function ProductDetailPage({ params }: Props) {
       .where(and(eq(productPricingTiers.productId, product.id), eq(productPricingTiers.isActive, true)))
       .orderBy(productPricingTiers.minQuantity),
   ]);
+
+  const relatedIds = relatedProducts.map((item) => item.id);
+  const relatedRatingRows = relatedIds.length
+    ? await db
+        .select({
+          productId: reviews.productId,
+          avg: sql<string>`coalesce(avg(${reviews.rating}), 0)`,
+          count: count(),
+        })
+        .from(reviews)
+        .where(and(inArray(reviews.productId, relatedIds), eq(reviews.isApproved, true)))
+        .groupBy(reviews.productId)
+    : [];
+  const relatedRatingMap = new Map(relatedRatingRows.map((row) => [row.productId, { avg: Number(row.avg), count: row.count }]));
+  const relatedProductsWithLiveRating = relatedProducts.map((item) => {
+    const stat = relatedRatingMap.get(item.id);
+    return {
+      ...item,
+      rating: stat && stat.count > 0 ? stat.avg.toFixed(1) : null,
+      reviewCount: stat?.count ?? 0,
+    };
+  });
 
   const liveRating = Number(ratingAgg[0]?.avg ?? 0);
   const liveReviewCount = ratingAgg[0]?.count ?? 0;
@@ -237,7 +258,7 @@ export default async function ProductDetailPage({ params }: Props) {
         ]}
       />
 
-      <main className="min-h-screen bg-[#f7f5f2] py-5 sm:py-7 lg:py-10">
+      <div className="min-h-screen bg-[#f7f5f2] py-5 sm:py-7 lg:py-10">
         <div className="mx-auto max-w-[1480px] px-3 sm:px-5 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-dark-500 sm:text-sm">
             <Link href="/" className="font-medium hover:text-primary">{t("home")}</Link>
@@ -376,9 +397,9 @@ export default async function ProductDetailPage({ params }: Props) {
           </div>
 
           {siteConfig.adsEnabled && siteConfig.adsClient && siteConfig.adsSlots.product ? <div className="mt-10"><AdSenseUnit client={siteConfig.adsClient} slot={siteConfig.adsSlots.product} className="mx-auto max-w-4xl" label="Iklan" /></div> : null}
-          {relatedProducts.length > 0 ? <RelatedProducts products={relatedProducts} /> : null}
+          {relatedProductsWithLiveRating.length > 0 ? <RelatedProducts products={relatedProductsWithLiveRating} /> : null}
         </div>
-      </main>
+      </div>
     </>
   );
 }

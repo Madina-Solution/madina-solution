@@ -25,10 +25,32 @@ function cleanStyle(style: string) {
   }).filter((chunk): chunk is string => Boolean(chunk)).join("; ");
 }
 
+function decodeBasicEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);?/g, (_m, dec: string) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&colon;/gi, ":")
+    .replace(/&tab;/gi, "\t")
+    .replace(/&newline;/gi, "\n");
+}
+
+function isSafeUrl(raw: string, allowDataImage = false): boolean {
+  const decoded = decodeBasicEntities(raw).replace(/[\u0000-\u0020\u007f]+/g, "").trim();
+  if (!decoded) return false;
+  if (decoded.startsWith("/") || decoded.startsWith("#") || decoded.startsWith("?")) return true;
+  if (allowDataImage && /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(decoded)) return true;
+  return /^(https?:|mailto:|tel:)/i.test(decoded);
+}
+
 export function sanitizeRichHtml(input: string | null | undefined): string {
   if (!input) return "";
   let html = input.replace(/<!--[\s\S]*?-->/g, "");
-  html = html.replace(/<\s*(script|iframe|object|embed|form|svg|math|link|meta|base|template)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "");
+  let prev = "";
+  while (html !== prev) {
+    prev = html;
+    html = html.replace(/<\s*(script|iframe|object|embed|form|svg|math|link|meta|base|template|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "");
+    html = html.replace(/<\s*(script|iframe|object|embed|form|svg|math|link|meta|base|template|style)\b[^>]*\/?>/gi, "");
+  }
   html = html.replace(/<\s*font([^>]*)>([\s\S]*?)<\s*\/\s*font\s*>/gi, (_full, attrs: string, body: string) => {
     const color = attrs.match(/\bcolor\s*=\s*["']([^"']+)["']/i)?.[1];
     return color && /^#[0-9a-f]{3,8}$/i.test(color) ? `<span style="color:${color}">${body}</span>` : `<span>${body}</span>`;
@@ -57,7 +79,9 @@ export function sanitizeRichHtml(input: string | null | undefined): string {
         (name === "role" && ["div","section","aside"].includes(tag)) ||
         (name === "aria-label" && ["div","section","aside","a"].includes(tag)) ||
         (name === "class" && ["p","h1","h2","h3","h4","h5","h6","div","span","section","aside","figure","figcaption","table","thead","tbody","tr","ul","ol","li","blockquote","pre","code","sup"].includes(tag));
-      if (!allowed || /^(javascript:|vbscript:|data:text\/html)/i.test(value)) continue;
+      if (!allowed) continue;
+      if (name === "href" && !isSafeUrl(value, false)) continue;
+      if (name === "src" && !isSafeUrl(value, true)) continue;
       attrs.push(` ${name}="${value.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}"`);
     }
     if (tag === "a") {

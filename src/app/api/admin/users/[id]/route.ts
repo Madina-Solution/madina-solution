@@ -17,7 +17,21 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     }
 
     const { id } = await context.params;
+    const idCheck = z.string().uuid().safeParse(id);
+    if (!idCheck.success) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "ID user tidak valid" } }, { status: 400 });
+    }
     const body = await request.json();
+
+    const [targetUser] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, id)).limit(1);
+    if (!targetUser) {
+      return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "User tidak ditemukan" } }, { status: 404 });
+    }
+
+    // Prevent modifying/deactivating/demoting users at the same or higher privilege level.
+    if (id !== session.userId && session.role !== "super_admin" && !canAssignRole(session.role, targetUser.role)) {
+      return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak dapat mengubah akun dengan level akses setara atau lebih tinggi" } }, { status: 403 });
+    }
 
     const requestedRole = body.role ? z.enum(["super_admin", "admin", "manager", "staff", "designer", "production", "customer"]).safeParse(body.role) : null;
     if (body.role && !requestedRole?.success) {
@@ -28,13 +42,16 @@ export async function PATCH(request: NextRequest, context: Ctx) {
       return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak memiliki izin mengelola role" } }, { status: 403 });
     }
 
-    // Prevent self-demotion for super_admin
+    // Prevent self-demotion and self-deactivation
     if (id === session.userId && body.role && body.role !== session.role) {
       return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak dapat mengubah role sendiri" } }, { status: 403 });
     }
+    if (id === session.userId && body.isActive === false) {
+      return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak dapat menonaktifkan akun sendiri" } }, { status: 403 });
+    }
 
     // Role escalation prevention
-    if (body.role && !canAssignRole(session.role, body.role)) {
+    if (body.role && body.role !== targetUser.role && !canAssignRole(session.role, body.role)) {
       return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Tidak dapat menetapkan role tersebut" } }, { status: 403 });
     }
 

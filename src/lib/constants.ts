@@ -8,7 +8,7 @@ export const BRAND = {
   email: "Perc.madina@gmail.com",
   address:
     "Dusun Ngleri, Desa Ngadimulyo, Kecamatan Kedu, Kabupaten Temanggung, Jawa Tengah, Indonesia",
-  website: "madinasolution.web.app",
+  website: "madinasolution.vercel.app",
 } as const;
 
 // Design Tokens

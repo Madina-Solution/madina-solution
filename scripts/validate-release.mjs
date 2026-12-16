@@ -10,6 +10,7 @@ const checks = [
   ["validate:ui", "UI, branding and admin architecture contract"],
   ["validate:commerce", "Commerce, service configuration and media delivery contract"],
   ["validate:i18n", "Internationalization contract"],
+  ["validate:seo", "SEO and metadata contract"],
   ["validate:structured-data", "Structured data contract"],
   ["validate:security-scale", "Security, observability and scale contract"],
   ["validate:customer-context", "Customer profile, messaging and finance context contract"],

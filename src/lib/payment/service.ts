@@ -1,13 +1,23 @@
 import { db } from "@/db";
 import { payments, paymentEvents, orders, auditLogs, notifications, financeCategories, financeTransactions } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import type { PaymentProvider, CreatePaymentInput, PaymentResult } from "./types";
 import { MockPaymentProvider } from "./mock-provider";
 import { MidtransProvider } from "./midtrans-provider";
 import { XenditProvider } from "./xendit-provider";
 
+export class ManualPaymentModeError extends Error {
+  constructor() {
+    super("Pembayaran menggunakan mode manual (transfer bank); tidak memakai payment gateway eksternal");
+    this.name = "ManualPaymentModeError";
+  }
+}
+
 function getProvider(): PaymentProvider {
   const provider = (process.env.PAYMENT_PROVIDER || "mock").toLowerCase();
+  if (provider === "manual") {
+    throw new ManualPaymentModeError();
+  }
   if (provider === "midtrans") {
     if (!process.env.MIDTRANS_SERVER_KEY) throw new Error("MIDTRANS_SERVER_KEY is required when PAYMENT_PROVIDER=midtrans");
     return new MidtransProvider();
@@ -17,7 +27,7 @@ function getProvider(): PaymentProvider {
     return new XenditProvider();
   }
   if (provider === "mock" && process.env.NODE_ENV !== "production") return new MockPaymentProvider();
-  throw new Error("Production payment requires PAYMENT_PROVIDER=midtrans or xendit with valid credentials");
+  throw new Error("Production payment requires PAYMENT_PROVIDER=manual, midtrans, or xendit with valid credentials");
 }
 
 export class PaymentService {
@@ -190,15 +200,19 @@ export class PaymentService {
    * Mark payment as paid manually (admin only).
    */
   async confirmManual(paymentId: string, actorId: string, reason: string): Promise<void> {
-    const paymentResult = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
-    const payment = paymentResult[0];
-    if (!payment) throw new Error("Payment not found");
-
-    if (payment.status === "paid") throw new Error("Payment already confirmed");
-
     await db.transaction(async (tx) => {
       const paidAt = new Date();
-      await tx.update(payments).set({ status: "paid", paidAt, updatedAt: paidAt }).where(eq(payments.id, paymentId));
+      // Atomic status transition prevents concurrent confirmations from double-counting ledger entries.
+      const [payment] = await tx
+        .update(payments)
+        .set({ status: "paid", paidAt, updatedAt: paidAt })
+        .where(and(eq(payments.id, paymentId), ne(payments.status, "paid")))
+        .returning();
+      if (!payment) {
+        const [existing] = await tx.select({ id: payments.id, status: payments.status }).from(payments).where(eq(payments.id, paymentId)).limit(1);
+        if (!existing) throw new Error("Payment not found");
+        throw new Error("Payment already confirmed");
+      }
       const [order] = await tx.select({ orderNumber: orders.orderNumber, total: orders.total }).from(orders).where(eq(orders.id, payment.orderId)).limit(1);
       const paidRows = await tx.select({ amount: payments.amount }).from(payments).where(and(eq(payments.orderId, payment.orderId), eq(payments.status, "paid")));
       const paidTotal = paidRows.reduce((total, row) => total + Number(row.amount || 0), 0);

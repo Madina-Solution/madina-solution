@@ -1,0 +1,35 @@
+# Never upload local secrets or environment files to Vercel CLI deployments
+.env
+.env.*
+!.env.example
+
+# Version control & local tooling
+.git
+.github
+.gitignore
+.firebase
+.vscode
+.idea
+
+# Build outputs & dependencies (rebuilt on Vercel)
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+
+# Local runtime uploads & certificates
+public/uploads
+*.pem
+*.key
+service-account*.json
+firebase-adminsdk*.json
+
+# Local emulator data & logs
+dataconnect/.dataconnect
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db

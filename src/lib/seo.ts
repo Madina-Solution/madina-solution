@@ -4,9 +4,12 @@ import { BRAND } from "@/lib/constants";
 export const DEFAULT_SITE_URL = "https://madinasolution.vercel.app";
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : DEFAULT_SITE_URL);
-  return raw.replace(/\/$/, "");
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  const prodDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (prodDomain) return `https://${prodDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}`;
+  // Avoid emitting ephemeral preview VERCEL_URL hostnames as canonical URLs.
+  return DEFAULT_SITE_URL;
 }
 
 export function absoluteUrl(path = "/", base = getSiteUrl()): string {

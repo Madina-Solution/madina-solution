@@ -9,13 +9,17 @@ const required = [
   "src/app/sitemap.ts",
   "src/app/manifest.ts",
   "src/app/viewport.ts",
-  "src/app/icon.svg",
-  "src/app/apple-icon.svg",
   "src/app/opengraph-image.tsx",
   "src/app/twitter-image.tsx",
 ];
 const failures = [];
 for (const rel of required) if (!fs.existsSync(path.join(ROOT, rel))) failures.push(`Missing ${rel}`);
+if (!fs.existsSync(path.join(APP, "icon.svg")) && !fs.existsSync(path.join(APP, "icon.png"))) {
+  failures.push("Missing src/app/icon.svg or src/app/icon.png");
+}
+if (!fs.existsSync(path.join(APP, "apple-icon.svg")) && !fs.existsSync(path.join(APP, "apple-icon.png"))) {
+  failures.push("Missing src/app/apple-icon.svg or src/app/apple-icon.png");
+}
 const rootLayout = fs.readFileSync(path.join(APP, "layout.tsx"), "utf8");
 for (const token of ["metadataBase", "openGraph", "twitter", "manifest", "getSiteUrl"]) {
   if (!rootLayout.includes(token)) failures.push(`Root metadata missing ${token}`);

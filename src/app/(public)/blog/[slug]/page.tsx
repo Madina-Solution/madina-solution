@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Calendar, Clock, Eye, Tag as TagIcon, User, Shie
 import { db } from "@/db";
 import { ensureRuntimeSchema } from "@/db/ensure-runtime-schema";
 import { articles, users } from "@/db/schema";
-import { eq, and, ne, sql, desc } from "drizzle-orm";
+import { and, eq, ne, desc } from "drizzle-orm";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { RelatedArticles } from "./related-articles";
 import { ArticleContent } from "@/components/blog/article-content";
 import { ArticleReadingTools } from "@/components/blog/article-reading-tools";
 import { ArticleToc } from "@/components/blog/article-toc";
+import { ArticleViewBeacon } from "@/components/blog/article-view-beacon";
 import { InlineNewsletter } from "@/components/blog/inline-newsletter";
 import { sanitizeRichHtml } from "@/lib/sanitize-rich-html";
 import type { ArticleAdminMetadata } from "@/db/schema";
@@ -97,22 +98,26 @@ export default async function BlogDetailPage({ params }: Props) {
   const { headings, indexed } = buildHeadings(safeContent);
   const relatedSource = await db.select({ id: articles.id, title: articles.title, slug: articles.slug, excerpt: articles.excerpt, content: articles.content, thumbnail: articles.thumbnail, category: articles.category, tags: articles.tags, translations: articles.translations, metadata: articles.metadata, publishedAt: articles.publishedAt }).from(articles).where(and(ne(articles.id, article.id), eq(articles.isPublished, true), article.category ? eq(articles.category, article.category) : undefined)).orderBy(desc(articles.publishedAt)).limit(6);
   const related = relatedSource.map((item) => resolveLocalizedArticle(item, locale));
-  void db.update(articles).set({ viewCount: sql`${articles.viewCount} + 1` }).where(eq(articles.id, article.id)).catch(() => {});
 
   const editorialName = metadata.editorial?.authorName || article.authorName || siteConfig.siteName;
+  const authorIsOrganization = !metadata.editorial?.authorName && !article.authorName;
   const authorRole = metadata.editorial?.authorRole || (locale === "en" ? "Editorial team" : "Tim editorial");
   const authorBio = metadata.editorial?.authorBio || (locale === "en" ? `The editorial team at ${siteConfig.siteName} covers design, branding, digital printing, and visual strategy for business.` : `Penulis dan tim editorial ${siteConfig.siteName}, membahas desain, branding, digital printing, dan strategi visual untuk bisnis.`);
   const updatedDate = article.updatedAt && article.publishedAt && article.updatedAt.getTime() > article.publishedAt.getTime() ? article.updatedAt : article.publishedAt;
   const inlineRelated = related.slice(0, 2);
-  const midIndex = Math.min(Math.max(1, Math.floor(indexed.split("</p>").length / 2)), indexed.length);
-  const midpoint = indexed.indexOf("</p>", midIndex);
-  const contentBeforeCta = midpoint > 0 ? indexed.slice(0, midpoint + 4) : indexed;
-  const contentAfterCta = midpoint > 0 ? indexed.slice(midpoint + 4) : "";
+  // Split at the midpoint paragraph boundary rather than treating paragraph count as a char offset.
+  const paragraphEndMatches = Array.from(indexed.matchAll(/<\/p>/gi));
+  const midpoint = paragraphEndMatches.length >= 2
+    ? (paragraphEndMatches[Math.floor(paragraphEndMatches.length / 2) - 1]?.index ?? -1)
+    : -1;
+  const contentBeforeCta = midpoint >= 0 ? indexed.slice(0, midpoint + 4) : indexed;
+  const contentAfterCta = midpoint >= 0 ? indexed.slice(midpoint + 4) : "";
 
   return (
     <>
+      <ArticleViewBeacon slug={article.slug} />
       <BreadcrumbSchema items={[{ name: t("home"), url: siteConfig.siteUrl }, { name: t("blog"), url: `${siteConfig.siteUrl}/blog` }, { name: localized.title, url: pageUrl }]} />
-      <ArticleSchema name={localized.title} description={localized.excerpt || `${t("blog")}: ${localized.title}`} url={pageUrl} image={article.thumbnail || undefined} publishedAt={article.publishedAt?.toISOString()} updatedAt={updatedDate?.toISOString()} authorName={editorialName} inLanguage={locale === "en" ? "en-US" : "id-ID"} />
+      <ArticleSchema name={localized.title} description={localized.excerpt || `${t("blog")}: ${localized.title}`} url={pageUrl} image={article.thumbnail || undefined} publishedAt={article.publishedAt?.toISOString()} updatedAt={updatedDate?.toISOString()} authorName={editorialName} authorIsOrganization={authorIsOrganization} publisherLogo={siteConfig.siteLogo || undefined} inLanguage={locale === "en" ? "en-US" : "id-ID"} />
 
       <div className="bg-[#fcfbf9] py-10 lg:py-16">
         <div className="mx-auto max-w-[1320px] px-4 lg:px-6">
@@ -130,7 +135,7 @@ export default async function BlogDetailPage({ params }: Props) {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm text-dark-500">
               <span className="inline-flex items-center gap-1.5"><Calendar className="h-4 w-4" aria-hidden="true" />{t("published")} {formatDate(article.publishedAt || article.createdAt, locale)}</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" aria-hidden="true" />{t("minutesRead", { minutes: readingMinutes })}</span>
-              <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" aria-hidden="true" />{t("views", { count: (article.viewCount ?? 0) + 1 })}</span>
+              <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" aria-hidden="true" />{t("views", { count: article.viewCount ?? 0 })}</span>
             </div>
             {updatedDate && <p className="mt-3 text-xs font-medium text-dark-400">{t("lastUpdated")} {formatDate(updatedDate, locale)}</p>}
             </div>
@@ -139,7 +144,7 @@ export default async function BlogDetailPage({ params }: Props) {
           {article.thumbnail && <div className="mx-auto mt-10 max-w-5xl overflow-hidden rounded-[2rem] border border-dark-100 bg-white p-2 shadow-[0_25px_70px_rgba(15,23,42,.1)]"><div className="relative aspect-[16/9] w-full overflow-hidden rounded-[1.5rem]"><SiteImage src={article.thumbnail} alt={localized.title} fill priority sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" /></div></div>}
 
           <div className="mx-auto mt-10 grid max-w-[1240px] gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start xl:gap-12">
-            <main className="min-w-0">
+            <div className="min-w-0">
               <div className="mb-6 lg:hidden"><ArticleToc headings={headings} /></div>
               {siteConfig.adsEnabled && siteConfig.adsClient && siteConfig.adsSlots.article ? <div className="mb-8"><AdSenseUnit client={siteConfig.adsClient} slot={siteConfig.adsSlots.article} className="mx-auto" label="Iklan" /></div> : null}
 
@@ -158,7 +163,7 @@ export default async function BlogDetailPage({ params }: Props) {
               <section className="mt-8 rounded-3xl border border-dark-100 bg-white p-6 shadow-sm"><div className="flex gap-4"><span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10 text-primary">{article.authorAvatar ? <SiteImage src={article.authorAvatar} alt={editorialName} fill sizes="56px" className="object-cover" /> : <User className="h-6 w-6" aria-hidden="true" />}</span><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">{t("aboutAuthor")}</p><h2 className="mt-1 text-lg font-bold text-dark">{editorialName}</h2><p className="text-sm font-medium text-dark-500">{authorRole}</p><p className="mt-2 text-sm leading-6 text-dark-600">{authorBio}</p>{metadata.editorial?.authorCredentials && <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />{metadata.editorial.authorCredentials}</div>}</div></div></section>
 
               <div className="mt-8 flex flex-wrap gap-3"><Button variant="outline" asChild><Link href="/blog"><ArrowLeft className="mr-2 h-4 w-4" />{t("back")}</Link></Button><Button variant="secondary" asChild><Link href="/contact">{t("consult")} <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>
-            </main>
+            </div>
 
             <aside className="min-w-0 space-y-5 lg:self-start">
               <ArticleReadingTools url={pageUrl} title={localized.title} />

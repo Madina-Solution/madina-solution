@@ -2,13 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { products, services, categories } from "@/db/schema";
 import { eq, ilike, or, and } from "drizzle-orm";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = await checkRateLimit(`search:${ip}`, RATE_LIMITS.search);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Terlalu banyak permintaan pencarian", results: [] }, { status: 429 });
+    }
+
     const searchParams = request.nextUrl.searchParams;
-    const query = searchParams.get("q")?.trim();
+    const query = searchParams.get("q")?.trim().slice(0, 100);
 
     if (!query || query.length < 2) {
       return NextResponse.json({ results: [] });

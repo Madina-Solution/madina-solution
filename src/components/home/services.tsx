@@ -16,7 +16,7 @@ export async function Services() {
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">Layanan Kami</span>
           <h2 className="mt-3 text-3xl font-bold text-dark sm:text-4xl lg:text-5xl">Solusi Lengkap untuk <span className="text-gradient">Kebutuhan Bisnis</span></h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-600">Layanan nyata dari database bisnis kami, lengkap dengan detail dan paket yang dapat dikelola dari dashboard.</p>
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-600">Pilihan layanan desain, branding, dan percetakan dengan rincian paket serta spesifikasi yang transparan untuk kebutuhan bisnis Anda.</p>
         </div>
         <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (

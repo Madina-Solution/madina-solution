@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { products } from "@/db/schema";
+import { products, services } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import type { ProductOption } from "@/db/schema";
@@ -8,14 +8,42 @@ import type { ProductOption } from "@/db/schema";
 export const dynamic = "force-dynamic";
 
 const validateCartItemSchema = z.object({
-  productId: z.string().uuid(),
-  quantity: z.number().int().positive(),
+  productId: z.string().uuid().optional(),
+  serviceId: z.string().uuid().optional(),
+  quantity: z.number().int().positive().max(100000, "Jumlah maksimal 100.000 per item"),
   selectedOptions: z.record(z.string(), z.string()),
+}).refine((item) => Boolean(item.productId) !== Boolean(item.serviceId), {
+  message: "Item harus mengacu ke produk atau layanan",
 });
 
 const validateCartSchema = z.object({
-  items: z.array(validateCartItemSchema),
+  items: z.array(validateCartItemSchema).min(1, "Keranjang kosong").max(50, "Maksimal 50 item per permintaan"),
 });
+
+function calculateTrustedUnitPrice(
+  entityName: string,
+  basePrice: number,
+  options: ProductOption[],
+  selectedOptions: Record<string, string>
+): { ok: true; unitPrice: number } | { ok: false; error: string } {
+  let unitPrice = basePrice;
+  for (const option of options) {
+    if (option.required && !selectedOptions[option.key]) {
+      return { ok: false, error: `${entityName}: ${option.name} wajib dipilih` };
+    }
+    if ((option.type === "select" || option.type === "radio") && option.values) {
+      const selectedValue = selectedOptions[option.key];
+      if (selectedValue) {
+        const optionVal = option.values.find((v) => v.value === selectedValue);
+        if (!optionVal) {
+          return { ok: false, error: `${entityName}: Nilai ${option.name} tidak valid` };
+        }
+        if (optionVal.priceModifier) unitPrice += optionVal.priceModifier;
+      }
+    }
+  }
+  return { ok: true, unitPrice };
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,93 +60,95 @@ export async function POST(request: NextRequest) {
     const validatedItems = [];
 
     for (const item of parsed.data.items) {
-      // Load product from database
-      const productResult = await db
-        .select({
-          id: products.id,
-          name: products.name,
-          slug: products.slug,
-          basePrice: products.basePrice,
-          unit: products.unit,
-          minOrder: products.minOrder,
-          options: products.options,
-          isActive: products.isActive,
-        })
-        .from(products)
-        .where(and(eq(products.id, item.productId), eq(products.isActive, true)))
-        .limit(1);
+      if (item.productId) {
+        const [product] = await db
+          .select({
+            id: products.id,
+            name: products.name,
+            slug: products.slug,
+            basePrice: products.basePrice,
+            unit: products.unit,
+            minOrder: products.minOrder,
+            options: products.options,
+          })
+          .from(products)
+          .where(and(eq(products.id, item.productId), eq(products.isActive, true)))
+          .limit(1);
 
-      const product = productResult[0];
-
-      if (!product) {
-        return NextResponse.json(
-          { error: `Produk tidak ditemukan: ${item.productId}` },
-          { status: 400 }
-        );
-      }
-
-      // Validate quantity
-      const minOrder = product.minOrder || 1;
-      if (item.quantity < minOrder) {
-        return NextResponse.json(
-          { error: `${product.name}: Minimum order adalah ${minOrder} ${product.unit}` },
-          { status: 400 }
-        );
-      }
-
-      // Calculate trusted price
-      const productOptions = (product.options || []) as ProductOption[];
-      let unitPrice = Number(product.basePrice);
-
-      // Validate required options
-      for (const option of productOptions) {
-        if (option.required) {
-          const value = item.selectedOptions[option.key];
-          if (!value) {
-            return NextResponse.json(
-              { error: `${product.name}: ${option.name} wajib dipilih` },
-              { status: 400 }
-            );
-          }
+        if (!product) {
+          return NextResponse.json(
+            { error: `Produk tidak ditemukan: ${item.productId}` },
+            { status: 400 }
+          );
         }
 
-        // Calculate price modifiers
-        if (
-          (option.type === "select" || option.type === "radio") &&
-          option.values
-        ) {
-          const selectedValue = item.selectedOptions[option.key];
-          if (selectedValue) {
-            const optionVal = option.values.find(
-              (v) => v.value === selectedValue
-            );
-            if (!optionVal) {
-              return NextResponse.json(
-                {
-                  error: `${product.name}: Nilai ${option.name} tidak valid`,
-                },
-                { status: 400 }
-              );
-            }
-            if (optionVal.priceModifier) {
-              unitPrice += optionVal.priceModifier;
-            }
-          }
+        const minOrder = product.minOrder || 1;
+        if (item.quantity < minOrder) {
+          return NextResponse.json(
+            { error: `${product.name}: Minimum order adalah ${minOrder} ${product.unit || "pcs"}` },
+            { status: 400 }
+          );
         }
+
+        const price = calculateTrustedUnitPrice(
+          product.name,
+          Number(product.basePrice),
+          (product.options || []) as ProductOption[],
+          item.selectedOptions
+        );
+        if (!price.ok) return NextResponse.json({ error: price.error }, { status: 400 });
+
+        validatedItems.push({
+          productId: product.id,
+          serviceId: null,
+          productName: product.name,
+          productSlug: product.slug,
+          unit: product.unit || "pcs",
+          quantity: item.quantity,
+          unitPrice: price.unitPrice,
+          subtotal: price.unitPrice * item.quantity,
+          selectedOptions: item.selectedOptions,
+        });
+      } else if (item.serviceId) {
+        const [service] = await db
+          .select({
+            id: services.id,
+            name: services.name,
+            slug: services.slug,
+            startingPrice: services.startingPrice,
+            options: services.options,
+          })
+          .from(services)
+          .where(and(eq(services.id, item.serviceId), eq(services.isActive, true)))
+          .limit(1);
+
+        if (!service) {
+          return NextResponse.json(
+            { error: `Layanan tidak ditemukan: ${item.serviceId}` },
+            { status: 400 }
+          );
+        }
+
+        const price = calculateTrustedUnitPrice(
+          service.name,
+          Number(service.startingPrice || 0),
+          (service.options || []) as ProductOption[],
+          item.selectedOptions
+        );
+        if (!price.ok) return NextResponse.json({ error: price.error }, { status: 400 });
+
+        validatedItems.push({
+          productId: null,
+          serviceId: service.id,
+          productName: service.name,
+          productSlug: service.slug,
+          unit: "paket",
+          quantity: item.quantity,
+          unitPrice: price.unitPrice,
+          subtotal: price.unitPrice * item.quantity,
+          selectedOptions: item.selectedOptions,
+        });
       }
-
-      const subtotal = unitPrice * item.quantity;
-
-      validatedItems.push({
-        productId: product.id,
-        productName: product.name,
-        productSlug: product.slug,
-        unit: product.unit || "pcs",
-        quantity: item.quantity,
-        unitPrice,
-        subtotal,
-        selectedOptions: item.selectedOptions,
-      });
     }
 
     const total = validatedItems.reduce((sum, item) => sum + item.subtotal, 0);
