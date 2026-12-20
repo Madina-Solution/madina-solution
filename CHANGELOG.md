@@ -2,7 +2,7 @@
 ## 2026-12-16 — Android CI diagnostics and unsupported dependency-review action
 - Verified the GitHub Actions workflows are now pushed and running; current Android unit tests, lint/CodeQL builds failed, so Android is not yet passing.
 - Added filtered Gradle failure diagnostics to GitHub job summaries and Checks API annotations for actionable follow-up; removed the unsupported dependency-review action while retaining production `npm audit`.
-- Updated CodeQL to pinned v4 and added push analysis coverage; CI surfaced an incorrect Compose `ImeAction` import, now corrected pending verification.
+- Updated CodeQL to pinned v4 and added push analysis coverage. CI exposed an invalid Compose `ImeAction` import, an inaccessible `weight` import, and `letterSpacing` Float arguments; fixes are pending a successful rerun.
 
 ## 2026-12-16 — Production dependency security and Next.js build
 - Updated Next.js and its ESLint config to 16.5.3, Firebase to 12.19.0, Zod to 4.6.7, and PostCSS to 8.5.35; pinned vulnerable Firebase gRPC transitive resolution to patched 1.14.7 via npm override.

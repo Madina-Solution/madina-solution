@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -85,6 +84,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -160,7 +160,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                     Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("MADINA SOLUTION", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 1.1f)
+                        Text("MADINA SOLUTION", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         Text("Creative business partner", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } },
@@ -187,7 +187,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
             item {
                 Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFFB84208), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFFC84808), Color(0xFF9E3500)))).padding(horizontal = 22.dp, vertical = 24.dp)) {
-                        Text("IDEA, MADE REAL.", color = Color(0xFFE2C48E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5f)
+                        Text("IDEA, MADE REAL.", color = Color(0xFFE2C48E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Spacer(Modifier.height(10.dp))
                         Text("Bawa brand Anda\nselangkah lebih maju.", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(10.dp))
@@ -291,7 +291,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                         .padding(horizontal = 22.dp).padding(top = 4.dp, bottom = 16.dp),
                 ) {
-                Text(if (item.kind == "product") "PRODUK" else "LAYANAN", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.2f)
+                Text(if (item.kind == "product") "PRODUK" else "LAYANAN", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(detail?.name ?: item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -395,7 +395,7 @@ private fun CatalogCard(item: CatalogItem, onClick: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)))
             } else {
                 Box(Modifier.fillMaxWidth().height(112.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    Text("MADINA", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 3f)
+                    Text("MADINA", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                 }
             }
             Column(Modifier.padding(16.dp)) {
