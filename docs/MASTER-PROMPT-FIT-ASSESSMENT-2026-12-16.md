@@ -123,7 +123,13 @@ Status meanings: **PASS** = evidence supports it; **PARTIAL** = foundation exist
 - Verified locally: `npm run build`, `npm run typecheck`, `npm run lint` (now clean), `npm audit --omit=dev --audit-level=high` (zero production advisories), and source validators SEO/structured-data/navigation/integrity/access/persistence/UI (10/10)/commerce-media (12/12)/i18n/security-scale/customer-context/runtime pass.
 - Full dependency tree still has four **moderate dev-only** advisories in the Drizzle Kit legacy esbuild loader; npm's proposed automatic fix would replace Drizzle Kit with an old incompatible major, so it was not applied. This remains a development-tooling risk to resolve deliberately.
 - Vercel project details explicitly report `ssoProtection.deploymentType=all_except_custom_domains`, production deployment `public=false`, and only the Vercel-provided `madinasolution.vercel.app` domain. This strongly signals the canonical hostname may require Vercel authentication, but an anonymous HTTP request has not been run. No production deployment was attempted.
-- These are source/local checks only. They do not prove the deployed sitemap is public, the production domain is crawlable, or pages are indexed. Current local changes are not yet deployed by this section's evidence.
+- These are source/local checks only. They do not prove the deployed sitemap is public, the production domain is crawlable, or pages are indexed.
+
+## Preview deployment evidence
+
+- GitHub PR #1 is open from this branch to `main`; Vercel preview build/check is READY/PASS for commit `cbc50d12c53e49cc89d255fd3df1fc5202352687` as deployment `dpl_K5m1dvsQvrH4CYRT8vjJTv4tjeFQ`.
+- Vercel assigned preview alias `madinasolution-git-arena-9aeaa959-madina-cd8c2c-madinasolution.vercel.app`, with `ready_state=STAGED` and `public=false`.
+- GitHub checks show Vercel PASS. This is preview, not production; public HTTP smoke test is not available through the connected deployment metadata tools and the deployment is protected/private.
 
 ## Final answer
 
