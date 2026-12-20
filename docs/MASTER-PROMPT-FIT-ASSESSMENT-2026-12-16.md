@@ -64,7 +64,7 @@ Android remains a read-only catalog slice, not the full shopping/account/operati
 
 Earlier repository checks recorded on this branch include `npm run typecheck`, `npm run lint`, `npm run build`, SEO/structured-data/navigation/integrity/access/persistence/UI (10/10)/commerce-media (12/12)/i18n/security-scale/customer-context/runtime validators. `npm audit --omit=dev --audit-level=high` returned zero production advisories. Full audit retains four moderate dev-only findings. Local sandbox lacks Java; Android verification is from GitHub Actions.
 
-The SEO regression guard and follow-up fix are now in the working tree and must still be validated, committed, reviewed, and deployed before describing the corrected SEO endpoints as live.
+Follow-up PR #2 (`3190f5bfe7bbfa6622569c1a0addc299fc97456b`) contains the SEO fix and regression guard. Local SEO validation, typecheck and lint passed; its Vercel preview is READY/STAGED but protected. PR Android CI, static checks and production audit passed, but CodeQL failed twice because the Kotlin build yielded no captured source. The workflow now requests a clean no-build-cache compile before CodeQL; that correction must pass CI, then the PR must be reviewed/merged/deployed before describing the SEO endpoints as corrected.
 
 ## Release guardrails and remaining sequence
 
