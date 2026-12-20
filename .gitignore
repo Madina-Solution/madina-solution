@@ -41,3 +41,11 @@ next-env.d.ts
 *.swo
 .vercel
 .env*
+
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.kotlin/
+*.jks
+*.keystore

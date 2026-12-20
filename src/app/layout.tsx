@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/constants";
 import { SearchProvider } from "@/components/search/search-provider";
@@ -11,13 +10,6 @@ import { AuthProvider } from "@/lib/auth/auth-provider";
 import { getPublicSiteConfig } from "@/lib/site-config";
 import { getLocale } from "next-intl/server";
 import { getSiteUrl, parseKeywords, normalizeDescription } from "@/lib/seo";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -102,7 +94,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className={inter.variable}>
+    <html lang={locale} data-scroll-behavior="smooth">
       <body className="min-h-screen bg-white font-sans text-dark-900 antialiased">
         <ToastProvider>
           <AuthProvider>
