@@ -9,13 +9,20 @@ const required = [
   "src/app/sitemap.ts",
   "src/app/manifest.ts",
   "src/app/viewport.ts",
-  "src/app/icon.svg",
-  "src/app/apple-icon.svg",
   "src/app/opengraph-image.tsx",
   "src/app/twitter-image.tsx",
 ];
 const failures = [];
 for (const rel of required) if (!fs.existsSync(path.join(ROOT, rel))) failures.push(`Missing ${rel}`);
+for (const alternatives of [["src/app/icon.svg", "src/app/icon.png"], ["src/app/apple-icon.svg", "src/app/apple-icon.png"]]) {
+  if (!alternatives.some((rel) => fs.existsSync(path.join(ROOT, rel)))) {
+    failures.push(`Missing one supported icon asset: ${alternatives.join(" or ")}`);
+  }
+}
+const sitemap = fs.readFileSync(path.join(APP, "sitemap.ts"), "utf8");
+if (!sitemap.includes("services.slug") || !sitemap.includes("/services/${encodeURIComponent(s.slug)}")) {
+  failures.push("Public service detail pages missing from sitemap source");
+}
 const rootLayout = fs.readFileSync(path.join(APP, "layout.tsx"), "utf8");
 for (const token of ["metadataBase", "openGraph", "twitter", "manifest", "getSiteUrl"]) {
   if (!rootLayout.includes(token)) failures.push(`Root metadata missing ${token}`);

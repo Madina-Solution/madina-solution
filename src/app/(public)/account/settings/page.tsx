@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Lock, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
+  const router = useRouter();
   const { toast } = useToast();
   const [showPasswordForm, setShowPasswordForm] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
@@ -103,7 +105,7 @@ export default function SettingsPage() {
         <CardContent className="p-6">
           <h3 className="font-semibold text-red-600">Zona Berbahaya</h3>
           <p className="mt-2 text-sm text-dark-500">Keluar dari akun Anda di perangkat ini.</p>
-          <Button variant="destructive" className="mt-4" onClick={async () => { await logout(); window.location.href = "/"; }}>Keluar dari Akun</Button>
+          <Button variant="destructive" className="mt-4" onClick={async () => { await logout(); router.replace("/"); }}>Keluar dari Akun</Button>
         </CardContent>
       </Card>
     </div>

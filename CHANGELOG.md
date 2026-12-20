@@ -1,4 +1,27 @@
 
+## 2026-12-16 — Production dependency security and Next.js build
+- Updated Next.js and its ESLint config to 16.5.3, Firebase to 12.19.0, Zod to 4.6.7, and PostCSS to 8.5.35; pinned vulnerable Firebase gRPC transitive resolution to patched 1.14.7 via npm override.
+- Production dependency audit now passes with zero production vulnerabilities. Full-tree audit retains four moderate dev-only advisories under Drizzle Kit's legacy esbuild loader.
+- Fixed internal account-logout navigation to use Next router; lint has no warning after recheck.
+- Next production build and typecheck pass locally; Vercel/production deployment and production smoke tests have not yet run.
+
+## 2026-12-16 — Reproducible offline font build
+- Removed build-time `next/font/google` fetch and retained a system-font stack, so builds do not depend on external Google Fonts network access.
+- `npm run build` must be rerun after this change; no production deployment is implied.
+
+## 2026-12-16 — SEO sitemap and validator correction
+- Added active service detail URLs to the database-driven XML sitemap.
+- Corrected SEO validation to accept the actual Next.js PNG app icon assets (while still supporting SVG) and require service detail sitemap coverage.
+- Source-level SEO validation, structured-data validation and TypeScript typecheck pass; production crawl/access is still not verified.
+
+## 2026-12-16 — Android foundation (0.1.0, pre-release)
+- Added a native Kotlin/Jetpack Compose Android application scaffold with Hilt, Retrofit, Kotlin Serialization and an initial live catalog experience.
+- Refined catalog UX with responsive centered layout, system light/dark themes, search clearing/keyboard handling, load-more paging, accessible cards, loading skeletons, empty/error states, detail gallery and persistent support CTA.
+- Added versioned read-only catalog list and detail APIs backed by the website's existing active product/service tables; no new database or migration.
+- Added Android CI, protected signing/release workflow and weekly dependency/security checks.
+- Documented source audit, API compatibility, architecture, security findings and Play release setup. Production auth, checkout, FCM and App Links remain blocked/open; no release readiness is claimed.
+- No production data or website baseline was changed.
+
 ## 2026-08-30 — TypeScript/API media detail fix
 - Fixed admin order detail product thumbnail query and rendering.
 - Added missing Next.js route context types across admin dynamic API routes.

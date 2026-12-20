@@ -57,6 +57,12 @@ npm run build
 npm run dev
 ```
 
+## Native Android app (initial 0.1.0 increment)
+
+The separate `android/` project is a native Compose catalog client backed by the shared website API/database. It does not connect to Neon directly. Current catalog UI includes responsive light/dark styling, searchable product/service filters, paged results, item detail gallery/specifications and support contact; see [`docs/android/ui-ux.md`](docs/android/ui-ux.md). Start with the source audit and compatibility gaps in [`docs/android/phase-1-audit.md`](docs/android/phase-1-audit.md), API schema in [`docs/android/api-contract.md`](docs/android/api-contract.md), architecture in [`docs/android/architecture.md`](docs/android/architecture.md), security review in [`docs/android/security-audit.md`](docs/android/security-audit.md), verification status in [`docs/android/testing-report.md`](docs/android/testing-report.md), and build/release instructions in [`docs/android/release-guide.md`](docs/android/release-guide.md). Mobile sign-in, checkout, payment, FCM and verified App Links are not yet implemented; this is not a complete or Play-ready app.
+
+Build with JDK 17 and Android SDK 36: `cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug`. CI is defined in `.github/workflows/android-ci.yml`.
+
 ## Environment
 
 See `.env.example` for all variables. Required:
