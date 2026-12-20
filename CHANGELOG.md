@@ -1,7 +1,7 @@
 
 ## 2026-12-16 — Android CI diagnostics and unsupported dependency-review action
 - Verified the GitHub Actions workflows are now pushed and running; current Android unit tests, lint/CodeQL builds failed, so Android is not yet passing.
-- Added Gradle failure-tail output to GitHub job summaries for actionable follow-up diagnostics; removed the unsupported dependency-review action while retaining production `npm audit`.
+- Added filtered Gradle failure diagnostics to GitHub job summaries and Checks API annotations for actionable follow-up; removed the unsupported dependency-review action while retaining production `npm audit`.
 - Updated CodeQL to pinned v4 and added push analysis coverage. These workflow fixes require another CI run and are not yet proven.
 
 ## 2026-12-16 — Production dependency security and Next.js build

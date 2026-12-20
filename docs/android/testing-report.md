@@ -16,7 +16,7 @@ Date: 2026-12-16. Only commands listed below were executed; status is not inferr
 - Android `testDebugUnitTest` failed; Android lint and debug APK build were skipped in that job. The CodeQL build and security-workflow Android lint also failed. The exact Gradle diagnostics were not readable through the connected GitHub log endpoint in this environment; therefore no specific compiler cause is asserted.
 - The web dependency-review action failed because GitHub reports dependency review is unsupported for this repository configuration. That action was removed; the workflow retains the production npm audit, which passed locally.
 - CodeQL v3 was deprecated in the CI warning; the workflow now uses pinned CodeQL v4 and adds push coverage.
-- A failure-summary helper now appends the last Gradle output lines to the GitHub job summary so the next CI attempt exposes actionable errors through the checks API.
+- The Gradle wrapper helper now extracts selected failure lines into a GitHub job summary and a Checks API error annotation (with credential-like values redacted), because this environment cannot download Actions log archives. The next CI attempt should expose actionable root-cause diagnostics through annotations; this has not yet been rerun.
 - GitHub actions CI is actively being debugged. Do not describe Android tests, lint or APK build as passing until a new run succeeds.
 
 ## Not run / not verified
