@@ -1,6 +1,6 @@
 
 ## 2026-12-16 — Android CI diagnostics and unsupported dependency-review action
-- Verified the GitHub Actions workflows are now pushed and running; current Android unit tests, lint/CodeQL builds failed, so Android is not yet passing.
+- GitHub Actions Android unit tests, lint and debug APK build now pass on head `dd69e4b`; CodeQL Android, security checks and production npm audit also pass. APK artifact is CI-only and not signed/released.
 - Added filtered Gradle failure diagnostics to GitHub job summaries and Checks API annotations for actionable follow-up; removed the unsupported dependency-review action while retaining production `npm audit`.
 - Updated CodeQL to pinned v4 and added push analysis coverage. CI exposed an invalid Compose `ImeAction` import, an inaccessible `weight` import, and `letterSpacing` Float arguments; fixes are pending a successful rerun.
 

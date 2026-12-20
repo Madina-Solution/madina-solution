@@ -1,136 +1,84 @@
 # Madina Solution — Master Prompt Fit Assessment
 
 **Assessment date:** 2026-12-16
-**Branch:** `arena/9aeaa959-madina-solution` (active)
-**Scope:** Web platform + Vercel snapshot + current native Android increment. This is a repository/source and connected Vercel configuration review, not an authenticated production-browser, Neon, Play Console, or AdSense account audit.
+**Branch/head:** `arena/9aeaa959-madina-solution` / `dd69e4b7f77f32a9468254d5952cb27a368439c5`
+**PR:** [#1](https://github.com/Madina-Solution/madina-solution/pull/1), OPEN
+**Scope:** Repository source, GitHub Actions, and connected Vercel metadata/public fetch. This is not a database, payments, Play Console, AdSense-account, or real-device audit.
 
 ## Executive verdict
 
-**Not fully compliant yet. Overall status: PARTIAL / NOT READY for the stated end-state.**
+**Overall: PARTIAL. Release gates are green for this PR, but full platform/mobile acceptance is not complete. No new production deployment has been made yet.**
 
-The repository contains a substantial Next.js business platform and a newly added Android browse/catalog foundation. Several source-level security, commerce, UI, structured-data and internationalization validators pass. However, the production Vercel configuration presents a potentially release-blocking public-access issue, deployment provenance and custom-domain status need owner verification, production database/content/AdSense values cannot be checked from this workspace, and the Android client remains a catalog slice without mobile auth, cart, order, payment, push or App Links. Android compilation and device tests have not run because Java/Android SDK are unavailable.
+The latest branch head passes Android unit tests, Android lint, debug APK assembly, CodeQL Android analysis, the Android static/credential-pattern checks, the production npm audit, and the Vercel preview build. The preview is READY but requires Vercel login, so its public browser/API behavior could not be tested. Current production `madinasolution.vercel.app` is verified as a Vercel project domain and an unauthenticated page fetch retrieved the existing homepage. The production deployment record is still the earlier promoted CLI deployment with no source commit in its metadata; therefore it is not evidence that this PR is live.
 
-No production site or database was changed by this assessment.
+The Android app is a read-only catalog slice, not the full shopping/account/operations app implied by the broader master prompt. No signed release/AAB, Play Console submission, real-device installation, checkout/payment, order, migration or production database test has been done. Do not claim Play readiness, production transaction readiness, AdSense approval, or complete master-prompt compliance.
 
-## Evidence and limitations
+## Evidence: facts, interpretations, and unknowns
 
-### Verified from repository
+### Repository and GitHub — verified facts
 
-- Next.js 16.2.6 / TypeScript / Drizzle-backed PostgreSQL website; existing product, service, customer, payment, order and admin routes/schema are present.
-- Native Android project currently implements catalog browse/search/filter/paging/detail/support only, plus versioned read-only catalog APIs.
-- The Android does not include Neon credentials and consumes the website API.
-- Local branch is dirty with uncommitted work. `HEAD` is the supplied `dc59184` baseline; no production release was made by this assessment.
-- Source-level checks executed during this session are listed below.
+- Website: Next.js 16.5.3, TypeScript, Drizzle/PostgreSQL; existing account, product/service, order, payment, admin and media functionality remains in the shared web platform.
+- Android: native Kotlin/Compose app calls the platform's versioned catalog API. Source review found no Neon connection or embedded production credentials in Android. API/backend remains authoritative for catalog and business data; Android's implemented surface is browse/search/filter/page/detail/support only.
+- Current branch is synchronized to remote at `dd69e4b7f77f32a9468254d5952cb27a368439c5`; no uncommitted changes at time of review.
+- GitHub PR #1 is OPEN, `MERGEABLE`, `CLEAN`; no review decision is recorded. Current head status checks are green.
+- Latest successful Android CI on the current head ran `testDebugUnitTest`, `lintDebug`, and `assembleDebug`. An artifact named `android-ci-dd69e4b7f77f32a9468254d5952cb27a368439c5` exists (18,273,407 bytes). This is a CI artifact; it is not a signed release.
+- Latest successful security workflow ran Android static lint, repository credential-pattern scan, CodeQL Android analysis, and `npm audit --omit=dev --audit-level=high`.
+- The GitHub Dependency Review action was removed after its check explicitly reported the feature unsupported for this repository configuration. Production `npm audit` remains enabled and passed. GitHub repository Dependency Graph / Advanced Security configuration was not changed or independently verified.
+- Full `npm audit` previously showed four moderate development-only findings in Drizzle Kit's legacy esbuild loader. Production-only audit is clean; do not describe the full dependency tree as advisory-free.
+- The Android instrumented Compose test source exists but `connectedAndroidTest`, emulator/device tests, signed APK/AAB validation, FCM, App Links and Play Console checks have not run.
 
-### Verified from connected Vercel project snapshot (values of environment variables were not accessed)
+### Vercel and public access — verified facts
 
-- Project `madinasolution`, Next.js, linked to `Madina-Solution/madina-solution`, production branch `main`.
-- The project domain list contains only `madinasolution.vercel.app`; no custom domain was returned by Vercel.
-- Vercel reports `ssoProtection.deploymentType = all_except_custom_domains`. Because the listed hostname is a Vercel-provided domain and no custom domain is attached, public crawler/user access is a **P0 risk to verify**. The connector snapshot does not itself prove an anonymous request is blocked; an actual public request test is still required.
-- The latest listed promoted production deployment is `READY`, created 2026-10-06, with `source: cli` and no Git commit SHA in its returned metadata. Therefore the production source commit is **not verified** from the deployment record.
-- A later preview record is associated with a different Arena branch, `arena/665b8927-madina-solution`; it is not the current branch `arena/9aeaa959-madina-solution`.
-- Vercel reports the `DATABASE_URL` variable key targeted to production, preview and development; `SESSION_SECRET` is targeted to production only. No values were read. Since the app requires `SESSION_SECRET` when `NODE_ENV=production`, preview authentication may fail unless a separate compatible variable exists; verify it without exposing the value.
-- Vercel reports a Web Analytics ID but `features.webAnalytics` is false and Speed Insights reports no data. Analytics collection/performance data is not verified as active.
+- Project `madinasolution` is linked to `Madina-Solution/madina-solution`, framework Next.js, production branch `main`.
+- For current PR head `dd69e4b7f77f32a9468254d5952cb27a368439c5`, Vercel deployment `dpl_91wZwyCrPWC7AQh8CEgoZJYQsxEc` is `READY` / `STAGED` and `public=false`. Fetching its unique deployment URL redirects to Vercel login; anonymous preview smoke testing is therefore blocked.
+- Project domain list contains the verified Vercel-provided domain `madinasolution.vercel.app`; no custom business domain was returned.
+- An unauthenticated `fetch_page` request to `https://madinasolution.vercel.app/` returned the currently served homepage content. This proves only that the homepage was retrievable by that fetch mechanism, not Googlebot access, every route, checkout, or end-to-end behavior.
+- Existing production deployment `dpl_HnfRZk11qPgks7EzhML3JeG13BB9` was previously confirmed `READY` / `PROMOTED`, and remains the baseline. Its Vercel record is CLI-sourced and has no Git commit SHA; provenance is unknown.
+- No production deployment from this PR has occurred. No production environment-variable values were read or modified. `DATABASE_URL`/session configuration are not included here.
 
-### Not accessible / not independently verified
+### Not verified / outside available evidence
 
-- No Neon connector or database credentials were used. Cannot verify the production branch/database name, live counts, actual articles, indexes, query performance, backups, migrations or customer/order data.
-- No anonymous browser test against production or Googlebot/AdSense crawler simulation was performed.
-- No Search Console, Analytics, AdSense account, CMP status, Play Console, Firebase Android app, GitHub Actions run, signed artifact or Google Play status was accessed.
-- No real-device, screenshot, accessibility-scanner, performance-profile, purchase or notification test was run.
+- Neon production branch/database name, schema/data counts, migrations, indexes, query plans, backups and tenant isolation.
+- Real catalog/account/order/payment flows against staging or production; no order/payment mutation test was run.
+- Anonymous behavior of the new preview routes, Googlebot/crawler equivalence, sitemap/robots responses for the new head, or every public production URL.
+- Real device, accessibility scanner, performance profile, Play signing/Console, AdSense approval/policy, Search Console, GA4 conversion tracking or business revenue impact.
+- Production commit provenance and post-merge deployment readiness until Vercel reports it.
 
 ## Fit matrix
 
-Status meanings: **PASS** = evidence supports it; **PARTIAL** = foundation exists but end-to-end or configuration proof is absent; **FAIL** = an automated check found a gap; **NOT VERIFIED** = evidence/credentials are unavailable.
+Status means: **PASS** = evidence supports the stated narrow condition; **PARTIAL** = foundation exists but acceptance is incomplete; **FAIL** = known gap against the broader requested end-state; **NOT VERIFIED** = evidence unavailable.
 
-| Area | Status | Evidence / finding | Risk / next action |
+| Area | Status | Evidence / limitation | Required follow-up |
 |---|---|---|---|
-| Website business architecture | PARTIAL | Next.js app, Drizzle schema, RBAC, product/service catalog, order lifecycle, payment adapters, customer/admin routes and media workflows exist. Source validators pass for commerce/access/persistence. | Run staging E2E checkout, payment webhook, order lifecycle, media and email workflows; do not infer production readiness from source contracts. |
-| Production public access | NOT VERIFIED / P0 risk | Vercel SSO protection setting is `all_except_custom_domains`; only `madinasolution.vercel.app` was listed, no custom domain. | Owner must test anonymous homepage, robots, sitemap, product/article/contact URLs and Googlebot-equivalent access; review Vercel Deployment Protection and domain exposure before SEO/AdSense application. |
-| Vercel deployment provenance | PARTIAL / P0 | Latest promoted production deployment is READY but recorded as CLI-sourced without a commit SHA; current branch has no corresponding Vercel preview in the project snapshot. | Identify exact source commit and confirm it matches intended production code. Use a reviewed Git-based deployment/preview before any release. |
-| Custom domain / canonical host | PARTIAL | Only `madinasolution.vercel.app` appears in Vercel domains. Code defaults to that URL unless site settings/env override it. | Confirm official business domain, DNS, HTTPS and canonical host; then audit redirects, canonical, sitemap, Search Console ownership and app links. |
-| Neon / production database | NOT VERIFIED | Source schema and app integration are present; no production DB access. Counts in prompts are unverified. | Verify correct project, `production` branch and database name `Madina Solution`; audit counts/constraints/indexes/query plans/backups read-only. Never run destructive changes. |
-| Auth/session (website) | PARTIAL | Email/password + Firebase bridge and HttpOnly JWT cookie are present; source uses a seven-day session. Vercel snapshot only shows `SESSION_SECRET` target production. | Check preview environment config safely; review CSRF/session rotation/revocation and test login/reset/role ownership in staging. |
-| Native mobile authentication | FAIL for full prompt | No mobile access/refresh-token or OAuth PKCE contract; app has no auth screens or secure token storage. | Design server-issued short-lived access/rotating refresh tokens, revocation and Keystore-backed storage before account features. Never reuse browser cookie as bearer token. |
-| Native Android UX/catalog | PARTIAL | Kotlin/Compose brand-aligned catalog, search, filters, paging, detail sheet, image gallery, light/dark theme, loading/empty/error states, support action and UI tests added. | Only browsing is implemented. Compose tests exist but were not run; no Android build/device/accessibility validation. |
-| Android commerce/operations | FAIL for full prompt | No app cart, checkout, quote submission, orders, payment, account, FCM, Room cache, DataStore or verified deep links. | Implement only after stable backend/mobile contracts and successful Android CI. Current prices are display-only; no transaction success is simulated. |
-| Backend/API compatibility for Android | PARTIAL | Added read-only `/api/v1/catalog` and `/api/v1/catalog/{kind}/{slug}` using shared active website rows. Existing account/order/payment routes are cookie-based and unversioned. | Add API integration/pagination contract tests; mobile auth/checkout/order/quotation/notification APIs remain to be designed and reviewed. |
-| Technical SEO | PARTIAL | `robots.ts`, dynamic sitemap, canonical metadata helpers, private route noindex, JSON-LD and PNG icons exist. Follow-up in this branch changed the SEO validator to accept Next.js PNG or SVG icons and added active service detail slugs to the sitemap. `validate:seo` and `validate:structured-data` now pass locally. | Production crawlability, actual sitemap response/canonical host and indexing are still not verified; public access risk remains P0. |
-| Local SEO / E-E-A-T | PARTIAL / NOT VERIFIED | Organization/LocalBusiness schema code and editable business details exist; article author/credentials metadata is supported. | Verify real address/phone/GBP details and content records; ensure displayed authors/credentials are authentic and articles have real experience/evidence. No GBP/Search Console evidence supplied. |
-| AdSense readiness | NOT VERIFIED (implementation PARTIAL) | Settings, ad component, ads.txt route, privacy/cookie pages and accept/decline consent behavior exist. Seed defaults set AdSense disabled and blank IDs; production settings were not read. No CMP certification/TCF status verified. | Confirm account/site ownership, policy and content review, publisher/slot settings, actual `/ads.txt`, consent region behavior and certified CMP requirements. Do not claim approval or readiness yet. |
-| Analytics / growth measurement | PARTIAL / NOT VERIFIED | Vercel project reports analytics ID but feature false/no Speed Insights data. No GA4 event implementation was found by repository search. | Enable/configure only with consent/privacy review; implement validated commerce/lead events, deduplication and revenue/margin reporting. |
-| Performance / Core Web Vitals | NOT VERIFIED | Image and cache/revalidation code and Vercel config exist; no real-user data/performance profile. Speed Insights has no data. | Enable field measurement; gather p75 LCP/INP/CLS, route/device breakdown, database latency and actual budgets before optimization claims. |
-| Security / dependencies | PARTIAL | RBAC, CSP/security headers, rate-limit abstraction, upload authorization, payment provider patterns and source validators exist. Previous `npm audit --omit=dev --audit-level=high` found 14 advisories (2 moderate, 10 high, 2 critical) in existing lockfile. | Triage/upgrade dependency advisories with compatibility tests; run security and staging IDOR/session/payment tests. Audit is not clean. |
-| GitHub CI/release | PARTIAL / NOT VERIFIED | Three Android workflow files exist and workflow YAML parses. Release requires protected environment signing secrets; no workflow has run. | Run Android CI on a runner; resolve failures before release. Configure owners' signing secrets and protection; never create fake signing material. |
-| Release/readiness | FAIL for stated acceptance criteria | No Android build, installation, signed AAB/APK, release, production E2E or Play review has occurred. | Do not call the app complete, production-ready or Play-ready. |
+| Website/platform architecture | PARTIAL | Existing website/backend, DB layer, RBAC, catalog, orders, payments and admin. Local validation and current preview build pass. | Run staging E2E for auth, commerce, payments/webhooks, uploads, email and order lifecycle. |
+| Production public access | PARTIAL | Vercel `.app` domain verified; homepage returned content to unauthenticated fetch. Preview deployment itself is login-protected. | After merge, verify the exact production alias and anonymous access to home, robots, sitemap, catalog and contact routes. |
+| Production provenance | NOT VERIFIED (before deployment) | Existing promoted deployment is CLI-sourced with no source SHA; current PR is not deployed to production. | After merge, verify Vercel production deployment commit SHA, READY state, promoted alias and public response. |
+| Domain/canonical host | PARTIAL | Only `madinasolution.vercel.app` was returned; no custom business domain. | Confirm official domain/DNS, canonical redirects, TLS and Search Console ownership if applicable. |
+| Database and business data | NOT VERIFIED | No DB connector or production query used. | Owner-authorized read-only audit, then isolated staging integration tests. Never use destructive production changes. |
+| Website auth/session | PARTIAL | Existing cookie/JWT and Firebase bridge code; no live login/reset/role-ownership test. | Verify session/CSRF/rotation/revocation and auth in staging. Do not reuse web cookies as Android bearer tokens. |
+| Android auth | FAIL for full prompt | No mobile auth screens/token lifecycle/secure token storage. | Design server-issued short-lived access and rotating refresh tokens plus revocation and Keystore storage before account features. |
+| Android catalog UX | PARTIAL | Catalog browse/search/filter/paging/detail/support, light/dark and loading/empty/error components; unit tests, lint and debug APK build pass in CI. | Run instrumented Compose tests, real-device/layout/accessibility checks. |
+| Android commerce/operations | FAIL for full prompt | No cart, checkout, quote, orders, payment, account, push, offline persistence or verified deep links. | Implement only over shared server-authoritative APIs after contract/security review. Current prices are display-only. |
+| Android/backend consistency | PARTIAL | Read-only versioned catalog API over existing web data. No direct Android DB access or secrets. | Add staging contract/authorization tests and design APIs for future mobile actions. |
+| SEO/structured data | PARTIAL | Sitemap service detail coverage and PNG/SVG icon validation added; local validators and preview build passed. | Verify deployed `robots.txt`, sitemap, canonical metadata and crawler access after production deployment. |
+| AdSense/local SEO | NOT VERIFIED | Source includes legal/consent/ad settings and structured data; no account/site ownership, CMP or real production settings verified. | Verify actual business/contact/content, publisher settings, consent/CMP requirements and crawler access. No approval claim. |
+| Analytics/performance | NOT VERIFIED | Vercel metadata showed analytics identifiers but no evidence of collected usage/field data. | Consent-aware event validation and Core Web Vitals/latency measurements. |
+| Dependency/security | PARTIAL | Production npm audit and CodeQL Android pass; four moderate dev-only advisories remain in full tree. Dependency Review unsupported. | Resolve or formally accept dev-only advisories; verify repository security features; staging IDOR/session/payment review. |
+| CI/release | PASS for current CI gates; PARTIAL for release | Unit tests, lint, debug APK, CodeQL, credential-pattern scan and production npm audit pass. Signed release workflow not run. | Keep CI green; configure authorized signing secrets/protected environment before a signed release. Do not fabricate keys. |
+| Full release readiness | PARTIAL | A production web deployment can proceed through reviewed PR + Vercel after gates pass; full mobile product/Play release is not ready. | Verify post-merge production deployment and public smoke checks; treat Play distribution as a separate release. |
 
-## Commands and test results
+## Local test record
 
-### Passed
+Repository-level checks previously recorded on this branch: `npm run typecheck`, `npm run lint`, `npm run build`, SEO/structured-data/navigation/integrity/access/persistence/UI (10/10)/commerce-media (12/12)/i18n/security-scale/customer-context/runtime validators passed. `npm audit --omit=dev --audit-level=high` returned zero production advisories. Full audit retains four moderate dev-only findings. The release validator that requires a live `DATABASE_URL` has not been run successfully here; production schema status is not inferred.
 
-- `npm run typecheck`
-- ESLint for both new `/api/v1/catalog` handlers
-- `npm run validate:navigation`
-- `npm run validate:integrity`
-- `npm run validate:access`
-- `npm run validate:persistence`
-- `npm run validate:ui` (10/10)
-- `npm run validate:commerce` (12/12)
-- `npm run validate:security-scale`
-- `npm run validate:structured-data`
-- `npm run validate:i18n`
-- `npm run validate:media`
-- `npm run validate:runtime`
-- Workflow YAML parsing and `git diff --check`
+Current Android/GitHub results are in `docs/android/testing-report.md`. Local sandbox lacks Java, so Android validation is from GitHub Actions; do not infer a local Android build.
 
-### Failed or blocked
+## Release sequence and guardrails
 
-- `npm run validate:seo` — initially failed because its source contract only accepted SVG icons and omitted service detail sitemap coverage. The follow-up change added PNG/SVG alternatives and service coverage; rerun now passes locally.
-- `npm run validate:release` — stops at database schema contract because `DATABASE_URL` is not configured in this sandbox. Production schema status is NOT VERIFIED.
-- Android `./gradlew testDebugUnitTest lintDebug` — blocked immediately because Java is not installed. Android unit/UI tests are authored but unexecuted; no APK/AAB exists.
-- Full production `npm run build`, browser E2E, Neon diagnostics, anonymous crawl tests and remote metrics were not run.
+1. Merge PR #1 only with required checks green. The latest recorded checks are green and Vercel's exact-head preview build is READY; preview public behavior remains protected/unverified.
+2. Wait for Vercel's Git-based production deployment from `main`. Do not manually replace environment variables, database connections, domains, or the promoted baseline.
+3. Confirm the production deployment is `READY`, has the merged commit SHA, and is the deployment aliased to `madinasolution.vercel.app`.
+4. Fetch the live homepage plus `/robots.txt`, `/sitemap.xml`, and read-only catalog endpoint. Compare response/metadata and ensure the previous deployment remains available as rollback baseline. Stop if build or basic smoke checks fail.
+5. Report the result precisely: website/API deployed if verified; Android debug CI artifact built, not Play-published; full app/purchase readiness remains incomplete.
 
-## Priority plan
-
-### P0 — prove production is actually public and attributable
-
-1. Verify through an anonymous browser/request that the intended production host, `robots.txt`, `sitemap.xml`, public catalog and contact pages return accessible responses. Inspect SSO/deployment protection and either attach/verify the intended custom domain or configure public access safely.
-2. Identify the source commit for the promoted Vercel production deployment and compare with the intended `main` commit. Establish a reviewable preview deployment for this branch; do not deploy production automatically.
-3. Verify required preview environment keys without reading/printing values. Resolve preview auth configuration safely.
-4. Install JDK/Android SDK in CI and run compile, unit, instrumentation, lint and APK build. Fix every Android compile/runtime failure before expanding scope.
-
-### P1 — backend and policy readiness
-
-1. Obtain owner-authorized, read-only Neon audit access; verify `Madina Solution` / `production`, counts, indexes, query plans, backups and migration status.
-2. Complete mobile authentication contract before app login, order, profile or payment features.
-3. Fix stale SEO validator expectations and add public service-detail sitemap entries; verify metadata/canonical/indexability against production.
-4. Review AdSense content, account/settings, `/ads.txt`, consent implementation/CMP requirements and legal pages using real deployment/configuration evidence.
-5. Triage npm security advisories and document accepted/mitigated risks.
-
-### P2 — product growth and quality
-
-1. Instrument consent-aware GA4/Vercel and business conversion events; verify deduplication and revenue source separation.
-2. Collect Core Web Vitals and database latency; run actual keyboard/screen-reader/contrast/reduced-motion and mobile viewport audits.
-3. Audit the actual article corpus for originality, author evidence, quality, overlap and freshness; produce an evidence-backed 90-day calendar only after database review.
-4. Add app catalog contract tests, paging/detail ViewModel tests, Compose screen tests, and staging integration tests.
-
-## Follow-up implementation in this branch
-
-- Updated `src/app/sitemap.ts` to include active public service-detail URLs and their last-modified dates.
-- Updated `scripts/validate-seo.mjs` to accept the actual PNG app icon files as well as SVG and to assert service-detail sitemap coverage.
-- Removed build-time Google Fonts download and retained an Inter/system fallback stack so builds do not require an outbound fonts.googleapis.com fetch.
-- Updated Next.js and ESLint config to 16.5.3, Firebase to 12.19.0, Zod to 4.6.7, PostCSS to 8.5.35; pinned Firebase's gRPC transitive dependency to patched 1.14.7. Fixed Next internal logout navigation.
-- Verified locally: `npm run build`, `npm run typecheck`, `npm run lint` (now clean), `npm audit --omit=dev --audit-level=high` (zero production advisories), and source validators SEO/structured-data/navigation/integrity/access/persistence/UI (10/10)/commerce-media (12/12)/i18n/security-scale/customer-context/runtime pass.
-- Full dependency tree still has four **moderate dev-only** advisories in the Drizzle Kit legacy esbuild loader; npm's proposed automatic fix would replace Drizzle Kit with an old incompatible major, so it was not applied. This remains a development-tooling risk to resolve deliberately.
-- Vercel project details explicitly report `ssoProtection.deploymentType=all_except_custom_domains`, production deployment `public=false`, and only the Vercel-provided `madinasolution.vercel.app` domain. This strongly signals the canonical hostname may require Vercel authentication, but an anonymous HTTP request has not been run. No production deployment was attempted.
-- These are source/local checks only. They do not prove the deployed sitemap is public, the production domain is crawlable, or pages are indexed.
-
-## Preview deployment evidence
-
-- GitHub PR #1 is open from this branch to `main`; Vercel preview build/check is READY/PASS for commit `cbc50d12c53e49cc89d255fd3df1fc5202352687` as deployment `dpl_K5m1dvsQvrH4CYRT8vjJTv4tjeFQ`.
-- Vercel assigned preview alias `madinasolution-git-arena-9aeaa959-madina-cd8c2c-madinasolution.vercel.app`, with `ready_state=STAGED` and `public=false`.
-- GitHub checks show Vercel PASS. This is preview, not production; public HTTP smoke test is not available through the connected deployment metadata tools and the deployment is protected/private.
-
-## Final answer
-
-The project already has meaningful business-platform capabilities and is **partially aligned** with the master prompts. It is **not fully compliant or complete** against either the full web/SEO/AdSense program or the full native Android acceptance criteria. The main immediate risks are public production access / deployment provenance on Vercel and the fact that Android has not yet built or tested. Google ranking, AdSense approval, database inventory, production transactions and financial outcomes remain unverified and must not be claimed.
+No production deployment has yet been performed as of this report revision. The production baseline remains unchanged.
