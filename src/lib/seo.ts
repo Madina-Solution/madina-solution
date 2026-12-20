@@ -4,8 +4,10 @@ import { BRAND } from "@/lib/constants";
 export const DEFAULT_SITE_URL = "https://madinasolution.vercel.app";
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : DEFAULT_SITE_URL);
+  // VERCEL_URL is the unique deployment hostname (including in production),
+  // not the site's canonical public domain. Prefer an explicit site URL and
+  // otherwise use the stable production domain for metadata, robots and sitemap.
+  const raw = process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL;
   return raw.replace(/\/$/, "");
 }
 

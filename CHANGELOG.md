@@ -1,8 +1,13 @@
 
+## 2026-12-16 — Post-merge Android CI and production smoke checks
+- PR #1 merged as `8b299284a0f4976e8d4faddfc4c28aee523d724e`; merge-commit Android CI, lint, debug APK, Android/repository security, CodeQL and production-only npm audit all passed. APK remains a CI artifact, not a signed release.
+- Production Vercel deployment for the exact merge SHA reached READY/PROMOTED and the homepage plus read-only catalog API returned successfully.
+- Post-merge smoke checks found `robots.txt` and `sitemap.xml` using Vercel's per-deployment hostname. Follow-up PR #2 uses the stable site URL/default and adds a regression check; this correction is not yet deployed.
+- Follow-up CodeQL runs could not capture Kotlin source despite successful Android builds. The analysis job now forces a clean, no-build-cache compile before capture; verification is pending.
+
 ## 2026-12-16 — Android CI diagnostics and unsupported dependency-review action
-- GitHub Actions Android unit tests, lint and debug APK build now pass on head `dd69e4b`; CodeQL Android, security checks and production npm audit also pass. APK artifact is CI-only and not signed/released.
 - Added filtered Gradle failure diagnostics to GitHub job summaries and Checks API annotations for actionable follow-up; removed the unsupported dependency-review action while retaining production `npm audit`.
-- Updated CodeQL to pinned v4 and added push analysis coverage. CI exposed an invalid Compose `ImeAction` import, an inaccessible `weight` import, and `letterSpacing` Float arguments; fixes are pending a successful rerun.
+- Updated CodeQL to pinned v4 and added push analysis coverage. CI-discovered Compose import and `letterSpacing` type errors were corrected and subsequently verified by successful PR and merge-commit Android CI.
 
 ## 2026-12-16 — Production dependency security and Next.js build
 - Updated Next.js and its ESLint config to 16.5.3, Firebase to 12.19.0, Zod to 4.6.7, and PostCSS to 8.5.35; pinned vulnerable Firebase gRPC transitive resolution to patched 1.14.7 via npm override.
