@@ -8,7 +8,7 @@ log_file="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gradle-${GITHUB_JOB:-job}-${GITHUB_RUN
 "$@" 2>&1 | tee "$log_file"
 command_status=${PIPESTATUS[0]}
 if (( command_status != 0 )); then
-  diagnostics=$(grep -E '(^FAILURE:|^What went wrong:|Execution failed for task|> Task .* FAILED|^e: .*:[0-9]+:[0-9]+:|(^|[[:space:]])error:|Unresolved reference|Could not (resolve|find)|No matching variant|There were failing tests)' "$log_file" | tail -n 24 || true)
+  diagnostics=$(grep -E '(^FAILURE:|^What went wrong:|Execution failed for task|> Task .* FAILED|^e:|^w:|(^|[[:space:]])error:|Unresolved reference|Could not (resolve|find)|No matching variant|There were failing tests)' "$log_file" | tail -n 24 || true)
   if [[ -z "$diagnostics" ]]; then
     diagnostics="Gradle command failed with exit code ${command_status}; no recognized diagnostic line was emitted."
   fi
