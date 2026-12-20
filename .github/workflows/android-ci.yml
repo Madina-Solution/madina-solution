@@ -33,13 +33,13 @@ jobs:
       - name: Validate Gradle wrapper and resolve dependencies
         run: test -s gradle/wrapper/gradle-wrapper.jar && grep -q 'services.gradle.org/distributions/gradle-8.14.3-bin.zip' gradle/wrapper/gradle-wrapper.properties && ./gradlew --version && ./gradlew dependencies --no-daemon
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./ci/gradle-with-summary.sh 'unit tests' ./gradlew testDebugUnitTest --no-daemon --stacktrace
       - name: Android lint
-        run: ./gradlew lintDebug --no-daemon
+        run: ./ci/gradle-with-summary.sh 'Android lint' ./gradlew lintDebug --no-daemon --stacktrace
       - name: Build debug APK
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL || 'https://madinasolution.vercel.app/' }}
-        run: ./gradlew assembleDebug --no-daemon -PAPI_BASE_URL="$API_BASE_URL"
+        run: ./ci/gradle-with-summary.sh 'debug APK build' ./gradlew assembleDebug --no-daemon --stacktrace -PAPI_BASE_URL="$API_BASE_URL"
       - name: Upload reports and APK
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

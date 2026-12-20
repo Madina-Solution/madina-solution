@@ -2,21 +2,28 @@
 
 Date: 2026-12-16. Only commands listed below were executed; status is not inferred.
 
-## Passed in this workspace
+## Passed locally (after web fixes)
 
-- `npm ci --ignore-scripts --prefer-offline` — completed for the website repository's locked dependencies.
-- `npm run typecheck` — passed (`tsc --noEmit`).
-- `npx eslint 'src/app/api/v1/catalog/**/*.ts' src/app/api/v1/catalog/route.ts` — passed for both catalog API route handlers.
-- `npm run validate:commerce` — passed 12/12 checks.
-- `npm run validate:security-scale` — passed.
-- `npm run validate:runtime` — passed all listed checks.
+- `npm run typecheck`, `npm run lint`, `npm run build`.
+- SEO and structured-data validators; navigation/integrity, access, persistence, UI (10/10), commerce/media (12/12), i18n, security-scale, customer-context and runtime validators.
+- `npm audit --omit=dev --audit-level=high` — zero production findings.
+- Full `npm audit` still reports four moderate findings in Drizzle Kit's development-time esbuild loader. This remains a dev-tooling risk; no incompatible forced downgrade was applied.
+- Vercel preview for commit `1f7aa3a` is now confirmed `READY` (`dpl_2EXdLV5AXC9ccmjWFshjNzF8Khch`, URL `madinasolution-qgugt17vt-madinasolution.vercel.app`). The deployment build completed, but anonymous browser/API behavior is still unverified and the preview is protected. This is not a production deployment.
 
-## Failed / blocked / not run
+## GitHub CI results (commit `1f7aa3a`)
 
-- `npm audit --omit=dev --audit-level=high` — **failed on existing locked dependencies** (14 findings: 2 moderate, 10 high, 2 critical). Reported package chains include `next` (the currently pinned 16.2.6 is in advisory ranges and npm suggests a breaking-range upgrade), `@grpc/grpc-js` via Firebase/Firestore with no fix reported by the audit database, `postcss`, `sharp`, `websocket-driver`, `zod` and transitive packages. No dependency tree was changed in this Android-focused increment; do not claim the web platform is security-clean. Reassess fixes and compatibility in a dedicated website dependency/security change.
-- Android `./gradlew testDebugUnitTest`, `lintDebug`, `assembleDebug`, install/device tests, APK/AAB signature verification and GitHub Actions have **not run**. This workspace has no `java` executable or Android SDK. A wrapper and CI workflow are committed, but builds cannot be described as passing until the workflow runs in GitHub.
-- No instrumented Compose UI tests, backend integration tests against staging, security penetration tests, performance profiling, FCM delivery tests, Play Console validation or App Links verification have run.
-- No production database count query or live backend connectivity test was performed.
+- Android dependency resolution / Gradle wrapper validation passed in CI.
+- Android `testDebugUnitTest` failed; Android lint and debug APK build were skipped in that job. The CodeQL build and security-workflow Android lint also failed. The exact Gradle diagnostics were not readable through the connected GitHub log endpoint in this environment; therefore no specific compiler cause is asserted.
+- The web dependency-review action failed because GitHub reports dependency review is unsupported for this repository configuration. That action was removed; the workflow retains the production npm audit, which passed locally.
+- CodeQL v3 was deprecated in the CI warning; the workflow now uses pinned CodeQL v4 and adds push coverage.
+- A failure-summary helper now appends the last Gradle output lines to the GitHub job summary so the next CI attempt exposes actionable errors through the checks API.
+- GitHub actions CI is actively being debugged. Do not describe Android tests, lint or APK build as passing until a new run succeeds.
+
+## Not run / not verified
+
+- No install/device test, signed APK/AAB, Play Console validation, FCM delivery or App Links verification.
+- No staging DB isolation proof, live backend mutation test, production database query, customer/order count check, or performance profile.
+- No anonymous HTTP/browser smoke test of the Vercel preview or production host; Vercel reports the preview deployment is private/protected.
 
 ## Test coverage added
 
