@@ -19,6 +19,10 @@ for (const alternatives of [["src/app/icon.svg", "src/app/icon.png"], ["src/app/
     failures.push(`Missing one supported icon asset: ${alternatives.join(" or ")}`);
   }
 }
+const seo = fs.readFileSync(path.join(ROOT, "src", "lib", "seo.ts"), "utf8");
+if (!seo.includes("process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL") || seo.includes("process.env.VERCEL_URL")) {
+  failures.push("Canonical site URL must use the stable public domain, not Vercel's per-deployment hostname");
+}
 const sitemap = fs.readFileSync(path.join(APP, "sitemap.ts"), "utf8");
 if (!sitemap.includes("services.slug") || !sitemap.includes("/services/${encodeURIComponent(s.slug)}")) {
   failures.push("Public service detail pages missing from sitemap source");

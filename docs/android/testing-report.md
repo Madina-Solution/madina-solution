@@ -1,45 +1,34 @@
 # Verification report — Android catalog and web release increment
 
-Date: 2026-12-16. Record is evidence-scoped; status is not inferred beyond commands and services listed.
+Evidence-scoped report. PR #1 has merged; production and follow-up status below reflects direct GitHub/Vercel checks and anonymous fetches.
 
-## Current head and CI results
+## Merged commit and CI
 
-Head: `dd69e4b7f77f32a9468254d5952cb27a368439c5` (`fix(android): correct Compose text parameters`).
+- PR #1 head `1c97c1f5fbbc3d3c12edf1bbc2ad9a027dc117fa` merged to `main` as `8b299284a0f4976e8d4faddfc4c28aee523d724e`.
+- PR checks passed, including Build/test/lint, Android static checks, CodeQL Android, CodeQL, web lockfile audit, and Vercel preview checks.
+- Post-merge Android CI passed dependency resolution, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and artifact upload.
+- Post-merge Android/repository security passed Android static lint, credential-pattern scan, CodeQL Android analysis, and `npm audit --omit=dev --audit-level=high`.
+- The uploaded APK is a debug CI artifact, not a signed release. Node.js 20 deprecation warnings were emitted for GitHub Actions dependencies; jobs still passed.
 
-- GitHub Android CI **passed**: Gradle wrapper/dependency resolution, `testDebugUnitTest`, `lintDebug`, and `assembleDebug`.
-- Uploaded artifact `android-ci-dd69e4b7f77f32a9468254d5952cb27a368439c5` (18,273,407 bytes). It is a CI artifact, not a signed release.
-- GitHub Android/repository security workflow **passed**: Android dependency resolution and lint, repository credential-pattern check, CodeQL Android analysis, and `npm audit --omit=dev --audit-level=high`.
-- GitHub CodeQL Android result **passed** on the current head, using pinned CodeQL Action v4.
-- PR #1 required/visible checks are green; PR is OPEN and mergeable.
-- Vercel preview deployment `dpl_91wZwyCrPWC7AQh8CEgoZJYQsxEc`, URL `madinasolution-79chjpr5n-madinasolution.vercel.app`, is `READY` / `STAGED` for this head. It is private/protected; anonymous fetching redirects to Vercel login, so route-level preview smoke testing could not be done.
+## Production deployment and smoke tests
 
-## Android failure diagnosis and verified fixes
+- Vercel deployment `dpl_87DqGhQjRSvPCMFUvfPabDYmqZdH` is built from exact merge SHA `8b299284a0f4976e8d4faddfc4c28aee523d724e`, `READY` / `PROMOTED`, and assigned alias `madinasolution.vercel.app`.
+- Anonymous fetch of the homepage returned expected public homepage content.
+- Anonymous request to `/api/v1/catalog?kind=services&page=1&pageSize=1` returned a successful read-only service catalog response.
+- `/robots.txt` and `/sitemap.xml` returned content but both expose the per-deployment Vercel hostname as canonical host. This is a confirmed SEO defect: `VERCEL_URL` is a deployment hostname, not the stable production domain.
+- A follow-up working-tree fix changes canonical URL selection to `NEXT_PUBLIC_SITE_URL` when explicitly configured, otherwise the stable public default; it no longer uses `VERCEL_URL`. `scripts/validate-seo.mjs` now guards against reintroducing the deployment-host fallback. This patch has not yet been committed, reviewed, merged or deployed, so production robots/sitemap remain uncorrected at report time.
+- Current production deployment serves the homepage and read-only catalog response; it remains the traffic-serving deployment while the SEO correction is reviewed. No database/payment data was altered.
 
-- Earlier CI exposed an invalid Compose `ImeAction` import, corrected to `androidx.compose.ui.text.input.ImeAction`.
-- Subsequent CI exposed an explicit `androidx.compose.foundation.layout.weight` import that resolved to an internal property, plus `Text.letterSpacing` values typed as `Float` rather than `TextUnit`. Removed the import and changed the values to `.sp`.
-- These fixes were followed by the successful unit-test, lint, and APK-build run listed above.
-- The Gradle helper preserves selected compiler diagnostics in Checks API annotations and summaries. Raw Actions log archive downloads failed with EOF in this environment.
+## Android scope and test limits
 
-## Local web checks recorded previously on this branch
+- Android is a native Kotlin/Compose read-only catalog client of the shared versioned API; server/database remains authoritative. It has no direct database connection or embedded production credentials.
+- Android unit tests, lint and debug APK assembly passed in GitHub Actions.
+- Not run: Compose instrumentation (`connectedAndroidTest`), emulator/real-device install, accessibility/scaling tests, signed APK/AAB validation, Play Console submission, FCM, or App Links.
+- No Android account/auth, cart/checkout, order, payment, or offline features are claimed. Catalog prices are display-only and must be revalidated by the backend before an order.
 
-- `npm run typecheck`, `npm run lint`, `npm run build` passed.
-- SEO and structured-data validators; navigation/integrity, access, persistence, UI (10/10), commerce/media (12/12), i18n, security-scale, customer-context and runtime validators passed.
-- `npm audit --omit=dev --audit-level=high` returned zero production advisories (also passed in current GitHub security workflow).
-- Full `npm audit` reports four moderate findings in Drizzle Kit's development-time esbuild loader. This remains a dev-tooling risk; no incompatible forced downgrade was applied.
+## Web checks and security caveats
 
-## Production and browser status
-
-- No new production deployment has been made. The existing production baseline is `dpl_HnfRZk11qPgks7EzhML3JeG13BB9` (`READY` / `PROMOTED`, CLI source; commit provenance not recorded in the Vercel deployment metadata).
-- Vercel lists `madinasolution.vercel.app` as a verified project domain. An unauthenticated fetch of that production hostname returned the currently served homepage content. This does not prove every route, crawler behavior, checkout, or that this PR is deployed.
-- No anonymous browser/API smoke test of the protected preview, production order/payment mutation, or production DB query was run.
-
-## Not run / not verified
-
-- Compose instrumentation tests (`connectedAndroidTest`), emulator/real-device install, accessibility/scaling tests, signed APK/AAB verification, Play Console submission, FCM delivery and App Links.
-- Staging DB isolation proof, live backend mutation tests, production database counts/schema verification, customer/order counts, payment webhook tests, or performance profile.
-- Production Vercel deployment from this PR, post-deploy commit/alias verification, and post-deploy route smoke tests.
-- Android is a read-only catalog client in this increment; no account/auth, cart/checkout, order, payment, or offline features are claimed.
-
-## Test coverage
-
-Kotlin unit tests cover catalog DTO defaults/serialization and formatting; they ran in GitHub CI. Compose instrumentation tests cover empty-search recovery actions but were not executed. More repository/ViewModel fake tests, Compose loading/error/detail screen tests, API pagination/filter route tests and staging contract tests remain recommended.
+- Earlier local `npm run typecheck`, `npm run lint`, `npm run build`, and SEO/structured-data/navigation/integrity/access/persistence/UI/commerce-media/i18n/security-scale/customer-context/runtime validators passed.
+- Production-only npm audit passed. Full `npm audit` retains four moderate development-only findings in Drizzle Kit's legacy esbuild loader.
+- The updated SEO regression validator and source correction are still pending local execution, CI, review and production deployment.
+- No live production database query/schema inspection, staging isolation test, order/payment mutation, checkout, or webhook test was performed.
