@@ -1,24 +1,25 @@
 # Verification report — Android catalog and web release increment
 
-Evidence-scoped report. PR #1 has merged; production and follow-up status below reflects direct GitHub/Vercel checks and anonymous fetches.
+Evidence-scoped report. PR #1 and follow-up PR #2 are merged; production and CI status below reflects direct GitHub/Vercel checks and anonymous fetches.
 
-## Merged commit and CI
+## Merged commits and CI
 
-- PR #1 head `1c97c1f5fbbc3d3c12edf1bbc2ad9a027dc117fa` merged to `main` as `8b299284a0f4976e8d4faddfc4c28aee523d724e`.
-- PR checks passed, including Build/test/lint, Android static checks, CodeQL Android, CodeQL, web lockfile audit, and Vercel preview checks.
-- Post-merge Android CI passed dependency resolution, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and artifact upload.
-- Post-merge Android/repository security passed Android static lint, credential-pattern scan, CodeQL Android analysis, and `npm audit --omit=dev --audit-level=high`.
-- The uploaded APK is a debug CI artifact, not a signed release. Node.js 20 deprecation warnings were emitted for GitHub Actions dependencies; jobs still passed.
+- PR #1 head `1c97c1f5fbbc3d3c12edf1bbc2ad9a027dc117fa` merged as `8b299284a0f4976e8d4faddfc4c28aee523d724e`.
+- PR #2 head `5bbf2a03ee8d7273e820a6ce2b702f9e0708eb08` merged as `a2661ad05b87067cf94446113f4cc36246274bd1`.
+- PR #2 required checks passed: Build/test/lint, Android static checks, CodeQL Android, CodeQL, web lockfile audit, and Vercel preview build.
+- Post-merge workflows on `a2661ad` passed Android unit tests, lint, debug APK build/upload, Android/repository static and credential-pattern checks, CodeQL Android analysis, and production-only npm audit.
+- CodeQL Android required `clean assembleDebug --no-build-cache` to reliably capture Kotlin sources; this adjustment passed PR and post-merge runs.
+- The uploaded APK is a debug CI artifact, not a signed release. GitHub Actions emitted Node.js 20 deprecation warnings; affected jobs still passed.
 
 ## Production deployment and smoke tests
 
-- Vercel deployment `dpl_87DqGhQjRSvPCMFUvfPabDYmqZdH` is built from exact merge SHA `8b299284a0f4976e8d4faddfc4c28aee523d724e`, `READY` / `PROMOTED`, and assigned alias `madinasolution.vercel.app`.
-- Anonymous fetch of the homepage returned expected public homepage content.
+- Initial PR #1 deployment `dpl_87DqGhQjRSvPCMFUvfPabDYmqZdH` matched merge SHA `8b299284a0f4976e8d4faddfc4c28aee523d724e` and was promoted.
+- Latest production deployment `dpl_HGyf8hgqhf4UF8jNvbkYmV4vmV56` matches exact PR #2 merge SHA `a2661ad05b87067cf94446113f4cc36246274bd1`, is `READY` / `PROMOTED`, and has alias `madinasolution.vercel.app` assigned.
+- Anonymous fetch of the homepage returned expected public content.
 - Anonymous request to `/api/v1/catalog?kind=services&page=1&pageSize=1` returned a successful read-only service catalog response.
-- `/robots.txt` and `/sitemap.xml` returned content but both expose the per-deployment Vercel hostname as canonical host. This is a confirmed SEO defect: `VERCEL_URL` is a deployment hostname, not the stable production domain.
-- Follow-up PR #2 (`3190f5bfe7bbfa6622569c1a0addc299fc97456b`) changes canonical URL selection to `NEXT_PUBLIC_SITE_URL` when explicitly configured, otherwise the stable public default; it no longer uses `VERCEL_URL`. `scripts/validate-seo.mjs` guards against reintroducing the deployment-host fallback. The Vercel preview build is READY/STAGED but login-protected. The patch is not merged/deployed, so production robots/sitemap remain uncorrected.
-- PR #2 Android CI, Android static checks, and production audit passed. Android CodeQL analysis failed twice during database finalization with "could not process any code written in Java/Kotlin" despite successful Gradle builds. The follow-up also forces a clean, no-build-cache Gradle compilation before CodeQL capture to avoid an incremental/cache-only build; this workflow change needs CI verification.
-- Current production deployment serves the homepage and read-only catalog response; it remains the traffic-serving deployment while the SEO correction is reviewed. No database/payment data was altered.
+- `/robots.txt` now lists `Host: https://madinasolution.vercel.app` and `Sitemap: https://madinasolution.vercel.app/sitemap.xml`.
+- `/sitemap.xml` now emits the stable `https://madinasolution.vercel.app` hostname for static and sampled dynamic entries, not Vercel's per-deployment hostname.
+- These are targeted anonymous smoke checks only. They do not validate all routes, Googlebot/indexing, checkout, payment, orders, or production database behavior.
 
 ## Android scope and test limits
 
@@ -29,7 +30,6 @@ Evidence-scoped report. PR #1 has merged; production and follow-up status below 
 
 ## Web checks and security caveats
 
-- Earlier local `npm run typecheck`, `npm run lint`, `npm run build`, and SEO/structured-data/navigation/integrity/access/persistence/UI/commerce-media/i18n/security-scale/customer-context/runtime validators passed.
-- Production-only npm audit passed. Full `npm audit` retains four moderate development-only findings in Drizzle Kit's legacy esbuild loader.
-- The updated SEO regression validator and source correction are still pending local execution, CI, review and production deployment.
+- Local `npm run validate:seo`, `npm run typecheck`, and `npm run lint` passed on the follow-up change. Earlier `npm run build` and SEO/structured-data/navigation/integrity/access/persistence/UI/commerce-media/i18n/security-scale/customer-context/runtime validators passed.
+- Production-only npm audit passed. Full `npm audit` previously reported four moderate development-only findings in Drizzle Kit's legacy esbuild loader.
 - No live production database query/schema inspection, staging isolation test, order/payment mutation, checkout, or webhook test was performed.

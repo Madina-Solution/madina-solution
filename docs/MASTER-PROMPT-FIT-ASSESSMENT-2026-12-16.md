@@ -7,9 +7,7 @@
 
 ## Executive verdict
 
-PR #1 has been merged. GitHub Android CI and repository-security workflows passed on the merge commit. Vercel built the production-target deployment for the exact merge SHA, marked it `READY` / `PROMOTED`, and assigned `madinasolution.vercel.app`. Anonymous requests returned the homepage and a valid read-only catalog API response.
-
-The post-merge smoke test also found a production SEO host defect: `robots.txt` and `sitemap.xml` publish the unique Vercel deployment hostname instead of the stable public site domain. This is caused by using `VERCEL_URL` as the canonical fallback. A follow-up fix is being prepared on the current Arena branch; it is not yet merged or deployed. The existing production deployment remains available while that correction goes through review and deployment.
+PR #1 and the follow-up PR #2 have both been merged. GitHub Android CI, repository-security, audit, and CodeQL workflows passed on the respective merge commits. Production Vercel deployment for PR #2's exact merge SHA `a2661ad05b87067cf94446113f4cc36246274bd1` is `READY` / `PROMOTED` with alias `madinasolution.vercel.app`. Anonymous fetches verified homepage, robots, sitemap, and read-only catalog responses. Robots directives and sitemap URLs now use the stable public hostname. This validates only those endpoints and read-only access, not checkout or all platform flows.
 
 Android remains a read-only catalog slice, not the full shopping/account/operations app implied by the broader master prompt. No signed release/AAB, Play Console submission, real-device installation, checkout/payment, order, migration, or production database test has been done. Do not claim Play readiness, production transaction readiness, AdSense approval, or complete master-prompt compliance.
 
@@ -19,20 +17,20 @@ Android remains a read-only catalog slice, not the full shopping/account/operati
 
 - Website stack: Next.js 16.5.3, TypeScript, Drizzle/PostgreSQL; the existing web backend remains authoritative for accounts, catalog, orders, payments, administration, and media.
 - Android: native Kotlin/Compose client of the versioned catalog API. It has browse/search/filter/page/detail/support functionality only. Source review found no Neon connection or embedded production credentials.
-- PR #1 head `1c97c1f5fbbc3d3c12edf1bbc2ad9a027dc117fa` merged to `main` as `8b299284a0f4976e8d4faddfc4c28aee523d724e`.
-- PR checks passed, including Build/test/lint, Android static checks, Android CodeQL, CodeQL, web lockfile audit, and Vercel preview checks. The preview was protected and could not be smoke-tested anonymously.
-- Post-merge workflows on the merge SHA passed: Android unit tests, lint and debug APK build/upload; Android/repository static and credential-pattern checks; CodeQL Android analysis; production-only npm audit.
+- PR #1 head `1c97c1f5fbbc3d3c12edf1bbc2ad9a027dc117fa` merged as `8b299284a0f4976e8d4faddfc4c28aee523d724e`; PR #2 head `5bbf2a03ee8d7273e820a6ce2b702f9e0708eb08` merged as `a2661ad05b87067cf94446113f4cc36246274bd1`.
+- PR #2 checks passed: Build/test/lint, Android static checks, Android CodeQL, CodeQL, web lockfile audit, and Vercel preview build. Its protected preview was not anonymously smoke-tested.
+- Post-merge GitHub workflows on `a2661ad` passed: Android unit tests, lint and debug APK build/upload; Android/repository static and credential-pattern checks; clean-build CodeQL Android analysis; production-only npm audit.
 - Debug APK is a CI artifact, not a signed release. Full `npm audit` previously reported four moderate development-only findings in Drizzle Kit's legacy esbuild loader; production-only audit passed.
-- Git working tree on the Arena source branch was clean immediately after merge, before the follow-up SEO correction.
+- CodeQL required `clean assembleDebug --no-build-cache` to reliably capture Kotlin sources; this workaround passed both PR and post-merge runs.
 
 ### Vercel and production smoke test — verified facts
 
-- Production deployment `dpl_87DqGhQjRSvPCMFUvfPabDYmqZdH` was created from `main` at exact commit `8b299284a0f4976e8d4faddfc4c28aee523d724e`, became `READY` / `PROMOTED`, and was assigned alias `madinasolution.vercel.app`.
+- Initial production deployment `dpl_87DqGhQjRSvPCMFUvfPabDYmqZdH` matched PR #1 merge SHA `8b299284a0f4976e8d4faddfc4c28aee523d724e` and was `READY` / `PROMOTED` on alias `madinasolution.vercel.app`.
+- Follow-up production deployment `dpl_HGyf8hgqhf4UF8jNvbkYmV4vmV56` matches PR #2 merge SHA `a2661ad05b87067cf94446113f4cc36246274bd1`, reached `READY` / `PROMOTED`, and is assigned the same production alias.
 - Anonymous fetch of `https://madinasolution.vercel.app/` returned the homepage.
 - Anonymous fetch of `/api/v1/catalog?kind=services&page=1&pageSize=1` returned `success: true`, service data, page metadata, and the support WhatsApp number. This is a read-only smoke check, not a transaction test.
-- `/robots.txt` returned successfully but its `Host` and `Sitemap` directives point to the ephemeral Vercel deployment host. `/sitemap.xml` also emitted that deployment hostname in its sitemap URLs. This is a confirmed SEO/canonical regression; the current patch changes the fallback to the stable production domain (`https://madinasolution.vercel.app`) rather than `VERCEL_URL`.
-- Vercel reports `public=false` for the deployment record. The stable project alias was anonymously fetchable; that does not imply the unique deployment URL or preview is public.
-- Current production build/deployment is healthy enough for homepage and read-only catalog responses. The follow-up SEO correction is not yet deployed; its post-deployment endpoint verification remains required.
+- After PR #2, `/robots.txt` reports `Host: https://madinasolution.vercel.app` and the matching sitemap URL. `/sitemap.xml` entries use the same stable production hostname rather than the ephemeral deployment host.
+- Vercel reports `public=false` for deployment records; the stable production alias was anonymously fetchable, but unique deployment/preview URLs are still protected.
 
 ### Not verified / outside available evidence
 
@@ -46,15 +44,15 @@ Android remains a read-only catalog slice, not the full shopping/account/operati
 | Area | Status | Evidence / limitation | Required follow-up |
 |---|---|---|---|
 | Website/platform architecture | PARTIAL | Existing web/backend/DB, catalog, account, order, payment and admin functionality; PR merged and deployed. | Run staging E2E for auth, commerce, payments/webhooks, uploads, email and order lifecycle. |
-| Public production availability | PASS (smoke scope only) | Public homepage and read-only catalog endpoint returned content on production alias. | Retest homepage/API after SEO correction; test remaining public routes and crawler access. |
-| Production deployment provenance | PASS | Vercel production deployment metadata matches merge SHA; `READY` / `PROMOTED`, alias assigned. | Verify follow-up correction's exact production SHA and alias after it merges. |
-| Robots/sitemap canonical host | FAIL pending fix | Live responses used ephemeral `VERCEL_URL`; follow-up code now chooses explicit site URL or stable public default. | Merge/deploy correction and confirm robots and every sitemap URL use `madinasolution.vercel.app`. |
+| Public production availability | PASS (smoke scope only) | Public homepage and read-only catalog endpoint returned content on production alias; robots and sitemap also fetched. | Test remaining public routes and crawler behavior; transactions remain untested. |
+| Production deployment provenance | PASS | Latest Vercel deployment matches PR #2 merge SHA `a2661ad`, is `READY` / `PROMOTED`, and alias is assigned. | Continue routine deployment/rollback monitoring. |
+| Robots/sitemap canonical host | PASS (smoke scope) | Live robots directives and sampled sitemap entries use `madinasolution.vercel.app` after PR #2. | Broader crawler/indexing behavior remains unverified. |
 | Database and business data | NOT VERIFIED | No DB connector or production query used. | Owner-authorized read-only audit, then isolated staging integration tests. |
 | Website auth/session | PARTIAL | Existing auth/session code; no live login/reset/role-ownership test. | Verify session/CSRF/rotation/revocation and auth in staging. |
 | Android auth | FAIL for full prompt | No mobile auth screens/token lifecycle/secure token storage. | Design server-issued short-lived access and rotating refresh tokens plus revocation and Keystore storage before account features. |
 | Android catalog UX | PARTIAL | Read-only catalog, search/filter/paging/detail/support; CI unit tests, lint and debug APK build pass. | Run instrumented Compose tests, real-device/layout/accessibility checks. |
 | Android commerce/operations | FAIL for full prompt | No cart, checkout, quote, orders, payment, account, push, offline persistence or verified deep links. | Implement only over shared server-authoritative APIs after contract/security review. Current prices are display-only. |
-| SEO/structured data | PARTIAL | Sitemap/service coverage exists, but production host bug was observed and has not yet been deployed fixed. | Validate canonical metadata, robots, sitemap and crawler access after correction. |
+| SEO/structured data | PARTIAL | Production robots and sitemap canonical host corrected and sampled after PR #2; site-wide canonical metadata and crawler indexing not audited. | Validate all route metadata and crawler/indexing behavior. |
 | AdSense/local SEO | NOT VERIFIED | No account/site ownership or production consent/publisher settings verified. | Verify actual business/content, publisher settings, consent/CMP and crawler access. No approval claim. |
 | Dependency/security | PARTIAL | Production npm audit and CodeQL pass; four moderate dev-only advisories remain in full tree. | Resolve or formally accept dev-only advisories; staging IDOR/session/payment review. |
 | CI/release | PASS for tested CI gates; PARTIAL for release | Android CI, security/CodeQL, production audit and Vercel deployment passed. Signed release not run. | Configure authorized signing secrets/protected environment before a signed release. |
@@ -64,12 +62,10 @@ Android remains a read-only catalog slice, not the full shopping/account/operati
 
 Earlier repository checks recorded on this branch include `npm run typecheck`, `npm run lint`, `npm run build`, SEO/structured-data/navigation/integrity/access/persistence/UI (10/10)/commerce-media (12/12)/i18n/security-scale/customer-context/runtime validators. `npm audit --omit=dev --audit-level=high` returned zero production advisories. Full audit retains four moderate dev-only findings. Local sandbox lacks Java; Android verification is from GitHub Actions.
 
-Follow-up PR #2 (`3190f5bfe7bbfa6622569c1a0addc299fc97456b`) contains the SEO fix and regression guard. Local SEO validation, typecheck and lint passed; its Vercel preview is READY/STAGED but protected. PR Android CI, static checks and production audit passed, but CodeQL failed twice because the Kotlin build yielded no captured source. The workflow now requests a clean no-build-cache compile before CodeQL; that correction must pass CI, then the PR must be reviewed/merged/deployed before describing the SEO endpoints as corrected.
+PR #2 (`5bbf2a03ee8d7273e820a6ce2b702f9e0708eb08`) merged as `a2661ad05b87067cf94446113f4cc36246274bd1`. Local SEO validation, typecheck and lint passed; the protected preview was READY/STAGED. The clean no-build-cache CodeQL workflow correction passed PR and post-merge CI. Production robots, sitemap, homepage and read-only catalog endpoint were fetched anonymously after deployment and returned the expected stable host/content.
 
 ## Release guardrails and remaining sequence
 
-1. Keep the current promoted deployment serving traffic; the observed defect affects canonical/robots/sitemap hosts, while the public homepage and catalog API smoke checks succeeded.
-2. Validate and review the follow-up SEO correction on the current Arena branch. Do not push to any other branch.
-3. After the correction is merged, verify Vercel's production deployment exact SHA, `READY` / `PROMOTED` status and alias assignment.
-4. Fetch live homepage, `/robots.txt`, `/sitemap.xml`, and read-only catalog endpoint. Confirm robots and sitemap use the stable public domain, and retain the previous promoted deployment as rollback baseline.
-5. Report website/API deployment only for verified routes; Android remains a debug CI artifact, not a Play-published app. Full app/purchase readiness remains incomplete.
+1. Keep the current promoted deployment as traffic-serving and retain the previous promoted deployment as rollback baseline.
+2. Remaining work is broader production/staging E2E, crawler/indexing verification, and separate Android signed-release readiness.
+3. Report web availability only for the endpoints directly smoke-tested; Android remains a debug CI artifact, not a Play-published app. Full app/purchase readiness remains incomplete.

@@ -1,9 +1,10 @@
 
 ## 2026-12-16 — Post-merge Android CI and production smoke checks
 - PR #1 merged as `8b299284a0f4976e8d4faddfc4c28aee523d724e`; merge-commit Android CI, lint, debug APK, Android/repository security, CodeQL and production-only npm audit all passed. APK remains a CI artifact, not a signed release.
-- Production Vercel deployment for the exact merge SHA reached READY/PROMOTED and the homepage plus read-only catalog API returned successfully.
-- Post-merge smoke checks found `robots.txt` and `sitemap.xml` using Vercel's per-deployment hostname. Follow-up PR #2 uses the stable site URL/default and adds a regression check; this correction is not yet deployed.
-- Follow-up CodeQL runs could not capture Kotlin source despite successful Android builds. The analysis job now forces a clean, no-build-cache compile before capture; verification is pending.
+- Production Vercel deployment for PR #1 reached READY/PROMOTED; homepage and read-only catalog API returned successfully.
+- Smoke checks found `robots.txt` and `sitemap.xml` publishing Vercel's per-deployment hostname. PR #2 merged the stable-site URL fallback and a regression guard as `a2661ad05b87067cf94446113f4cc36246274bd1`.
+- The PR #2 production deployment reached READY/PROMOTED. Anonymous verification confirmed the homepage, catalog API, robots directives, and sitemap entries use the stable `madinasolution.vercel.app` hostname.
+- CodeQL needed a clean, no-build-cache Android compilation to capture Kotlin source reliably; the workflow adjustment passed PR and post-merge runs.
 
 ## 2026-12-16 — Android CI diagnostics and unsupported dependency-review action
 - Added filtered Gradle failure diagnostics to GitHub job summaries and Checks API annotations for actionable follow-up; removed the unsupported dependency-review action while retaining production `npm audit`.
