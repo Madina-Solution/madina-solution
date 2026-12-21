@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   ShoppingCart,
 } from "lucide-react";
-import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { orders } from "@/db/schema";
@@ -55,7 +55,6 @@ const PIPELINE_GROUPS = [
 
 export default async function AdminDashboardPage() {
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const session = await getSession();
 
   const [
