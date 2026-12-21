@@ -1,0 +1,131 @@
+# Madina Solution — Rebuild Execution Plan
+
+**Status:** Phase 0 baseline and safety gates  
+**Repository:** `Madina-Solution/madina-solution`  
+**Base branch at audit:** `main`  
+**Production app:** `https://madinasolution.vercel.app`  
+**Primary database:** Neon project `broad-pine-28910752`, database/branch production only observed  
+**Rule:** This document is an execution plan, not a claim that the full rebuild is complete.
+
+## 1. Verified baseline (2026-12-21)
+
+- Repository default branch is `main`; current audited commit was `88b012916aad3226b6e0e5581902c403ab77dd07`.
+- GitHub repository reports `protected: false` for `main`; required status checks are not enabled in branch protection.
+- Vercel project `madinasolution` uses Next.js and Node.js 24.x. Latest production deployment returned `READY` during this audit.
+- Vercel project SSO protection is enabled with deployment type `all_except_custom_domains`; verify the real public/crawler experience separately before changing this policy.
+- Neon project is PostgreSQL 18 in Singapore. Only the `production` branch was returned by the branch listing; no isolated staging branch was present in that response.
+- Existing code uses Next.js App Router, TypeScript, Tailwind CSS 4, React 19, Drizzle ORM and Neon PostgreSQL. Keep this stack unless a measured technical blocker justifies a change.
+- Existing app route groups already separate `(public)`, `(auth)` and `(admin)`. Avoid replacing this working separation with a new routing framework.
+- Existing admin layout checks `admin.access` server-side; proxy and API permission validators exist. The admin shell also maintains a second role allow-list, which should be reconciled with centralized permissions.
+- Admin navigation currently has five groups (Commerce, Operasional, Pelanggan, Konten, Sistem), plus Dashboard and Control Center. Consolidate labels and entry points without deleting specialist workflows or changing route contracts prematurely.
+- Admin dashboard currently displays eight KPI cards, two charts, quick actions, activity, top products and recent orders. Its visual density and height should be reduced around operational priorities, not by removing useful controls blindly.
+- Existing release validator runs navigation, integrity, media, social-auth, access, persistence, UI, commerce, i18n, structured data, security/scale, customer context, runtime, database schema, typecheck, lint and build checks.
+- Existing GitHub Actions workflows include Android CI/release/security and a staging DB schema audit. Preserve Android workflows.
+
+## 2. Risks and known gaps
+
+### P0 — release and data safety
+1. No isolated Neon staging branch was returned. Do not run migrations, seeds, schema sync or write queries against production as a substitute.
+2. `main` currently reports no branch protection/required status checks. A protected PR/release process is needed before broad refactoring.
+3. Vercel SSO protection can affect public visitor and crawler access depending on domain mapping. Test anonymously and with crawler-like requests before changing settings.
+4. Payment, order, refund, settlement, payout, stock reservation, webhooks, identity and audit history must retain their invariants. No destructive schema/data edits in this phase.
+
+### P1 — usability and maintainability
+1. Public/auth/admin route groups already exist; simplify navigation and layouts rather than rebuilding route boundaries.
+2. Admin navigation mixes English labels and Indonesian labels, and duplicates Control Center entry points. Standardize the information architecture.
+3. The admin shell keeps a hard-coded `ADMIN_ROLES` list while centralized permissions are also used. Use one permission source of truth; server-side checks remain authoritative.
+4. Dashboard KPI and activity definitions need business-level review before presenting them as financial truth. In particular, distinguish gross order value from settled/paid revenue and show the calculation window/status definition.
+5. A dashboard shortcut is only useful if it opens the relevant task with filters/context and if the underlying operation reports success/failure clearly.
+
+### P2 — operations and visibility
+1. Vercel Web Analytics was disabled at audit time. Decide on privacy-compliant analytics and error monitoring before enabling any paid/third-party service.
+2. Build and database schema verification should run in CI against isolated staging only. Never inject production database credentials into pull-request builds.
+3. Verify secret names and presence through deployment settings without exposing secret values. Do not copy secrets into repository files or CI logs.
+
+## 3. Target experience
+
+### Public website
+Compact primary navigation: Beranda, Produk, Layanan, Portofolio, Insight, Kontak. Keep existing canonical URLs, metadata, sitemap, structured data and SEO landing pages. Use short page sections, clear calls to action and responsive layouts.
+
+### Customer area
+One account workspace with clear entry points: Ringkasan, Pesanan, Favorit, Pesan/Notifikasi, Profil/Alamat. Use tabs, contextual panels and drawers for secondary actions. Preserve deep links and ownership checks.
+
+### Admin workspace
+Six understandable workspaces:
+1. Ringkasan
+2. Penjualan
+3. Katalog & Konten
+4. Studio & Produksi
+5. Keuangan
+6. Sistem & Pengaturan
+
+Do not flatten every specialist route into one enormous page. Keep specialist detail screens where needed, but reduce navigation depth with contextual tabs, side panels, filters and task-focused actions.
+
+## 4. Non-negotiable invariants
+
+- Preserve existing auth/session semantics and the seven established roles until a tested migration says otherwise: super_admin, admin, manager, staff, designer, production, customer.
+- Centralize permission definitions. Every protected page and API route must enforce server-side authorization. Menu hiding is not authorization.
+- Verify record ownership at the data/API boundary.
+- Keep order state transitions constrained to the current business state machine; no arbitrary status edits.
+- Preserve idempotent payment/webhook processing, refunds, financial ledger history, reconciliation, settlements, payouts, inventory/BOM reservations, outbox processing and audit trails.
+- CRUD means create/read/update plus safe archive/delete/restore where semantically valid. Use soft-delete/archive for referenced business content. Hard-delete only unreferenced data after dependency checks and explicit permission.
+- Never hard-delete financial or legal transaction history to make a screen look clean. Use cancel, void, reversal or correction events with an audit trail.
+- Keep all mutations observable: clear pending state, success/failure feedback, validation errors, confirmation for destructive actions, and a visible audit/event record.
+- Do not invent testimonials, portfolio projects, sales figures, customers, performance results or AdSense approval.
+
+## 5. Delivery sequence
+
+### Phase 0 — Safety baseline (current branch)
+- Add web quality CI without changing production configuration.
+- Document verified baseline, unknowns, migration gates and release criteria.
+- Keep Android workflows untouched.
+- Open a draft PR; do not merge or deploy production.
+
+### Phase 1 — Staging and release controls
+- Create an isolated Neon staging branch from production with appropriate retention/protection; use synthetic or anonymized test data only.
+- Add protected GitHub environments and required reviewers for staging/production operations.
+- Protect `main`; require CI checks and review before merge.
+- Configure Vercel preview access for reviewers without making private/admin paths public.
+- Test public home, SEO pages, robots, sitemap, ads.txt and account/admin access from an unauthenticated browser.
+
+### Phase 2 — UX foundation
+- Create a small design-token/component system aligned with existing brand colors: `#E8590C`, `#1A1A1A`, `#FFF7ED`.
+- Consolidate admin navigation into six workspaces, driven by the centralized permission map.
+- Consolidate customer navigation into one account center.
+- Shorten dashboard to action-first KPIs, exceptions requiring attention, current work queue and recent activity. Provide drill-down filters rather than long page stacks.
+- Preserve existing route URLs or add redirects/aliases with regression tests.
+
+### Phase 3 — high-value workflows
+- Review order intake → quote/confirmation → design proof → approval → production → QC → delivery → completion.
+- Review payment confirmation, refund, settlement, payout and reconciliation separately.
+- Review catalogue/content CRUD and media lifecycle.
+- Implement changes one workflow at a time, each with tests and rollback notes.
+
+### Phase 4 — quality, performance and rollout
+- Add unit/integration/E2E coverage for auth, role boundaries, ownership, checkout, payment callbacks, order transitions and destructive actions.
+- Run existing release validator plus accessibility, responsive, performance and SEO checks.
+- Test staging deployment and staging database migration with a backup/restore rehearsal.
+- Promote only the exact reviewed build/commit that passed checks. Do not push directly to production from this branch.
+- Observe errors and key conversion/operation events after release; rollback on data integrity, auth, checkout or payment regression.
+
+## 6. Definition of done
+
+- Main branch requires successful web CI and review.
+- Staging database is isolated and verified by identity/host/database name before any migration.
+- No production DB writes are used by PR CI.
+- Public pages remain indexable and private routes remain non-indexable and access-controlled.
+- Each role sees only permitted workspaces; direct URL/API attempts are denied server-side.
+- Customer data is scoped to the authenticated owner.
+- Core commerce and finance state transitions are tested, including idempotent duplicate webhook delivery.
+- CRUD actions have complete lifecycle behavior and safe deletion semantics.
+- Navigation and page height are measurably reduced without losing route/function coverage.
+- Typecheck, lint, validators, build and E2E tests pass.
+- Preview is reviewed before any production promotion.
+
+## 7. Not done / requires follow-up evidence
+
+- No production code or database schema was changed by this phase.
+- No production deployment or Vercel configuration was changed.
+- No database migration, seed, write query, deletion or restore was executed.
+- No complete browser-based visual audit, penetration test, load test, payment-provider sandbox test or backup restore test was completed.
+- A staging branch, protected environment credentials, and public crawler access still require verification.
