@@ -56,7 +56,7 @@ export default function AdminFAQsPage() {
     try {
       const res = await fetch(`/api/admin/faqs/${deleteTarget}`, { method: "DELETE" });
       const data = await res.json();
-      if (data.success) { toast({ type: "success", title: "FAQ dihapus" }); fetchData(); }
+      if (data.success) { toast({ type: "success", title: "FAQ dinonaktifkan" }); fetchData(); }
       else toast({ type: "error", title: data.error?.message || "Gagal" });
     } catch { toast({ type: "error", title: "Terjadi kesalahan" }); }
     finally { setIsDeleting(false); setDeleteTarget(null); }
@@ -100,7 +100,7 @@ export default function AdminFAQsPage() {
           </div>
         ) : <div className="flex flex-col items-center justify-center py-16"><HelpCircle className="h-10 w-10 text-dark-300" /><p className="mt-4 font-semibold text-dark">Belum ada FAQ</p></div>}
       </div>
-      <ConfirmDialog open={!!deleteTarget} title="Hapus FAQ ini?" description="FAQ akan dihapus permanen." confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title="Nonaktifkan FAQ ini?" description="FAQ disembunyikan dari website. Data tetap tersimpan dan dapat diaktifkan kembali." confirmLabel="Nonaktifkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }
