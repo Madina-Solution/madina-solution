@@ -274,5 +274,5 @@ A second pass checked schema-aware, aggregate-only indicators on the staging bra
 ### Android backend integration review — 2026-12-21
 
 - Added `docs/rebuild/ANDROID_BACKEND_API_GAPS.md`, based on a route-by-route review of the current branch.
-- Confirmed mobile blockers include cookie-only web sessions with no Android CookieJar, Google/Facebook social auth instead of Google/GitHub, no public payment/shipping discovery endpoint, product-only cart validation, coupon limit/expiry/transaction gaps, missing order idempotency, and floating-point money transport.
+- Confirmed mobile blockers include cookie-only web sessions with no Android CookieJar, no native social sign-in/session lifecycle, Firebase Console GitHub OAuth configuration and real sign-in tests still unverified, product-only legacy cart validation, missing shared product/service quote and order idempotency, and floating-point money transport. A public checkout-options endpoint and transactional coupon validation have since been added to the branch.
 - These are implementation gates, not claims that Android currently supports checkout or account management.
