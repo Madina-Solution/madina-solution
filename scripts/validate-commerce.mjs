@@ -52,6 +52,7 @@ assert("Android logout always clears the encrypted local cookie", androidAuthRep
 assert("Android logout leaves authenticated UI state after local cookie clear", androidAuthViewModel.includes("repository.logout()") && androidAuthViewModel.includes("user = null"));
 assert("Android password input is not stored in saveable Compose state", /var password by remember\s*\{/.test(androidAccountSheet) && !/var password by rememberSaveable/.test(androidAccountSheet));
 assert("Android clears password memory after successful sign-in", androidAccountSheet.includes("LaunchedEffect(state.user?.id)") && androidAccountSheet.includes("password = \"\""));
+assert("Android account sheet exposes session retry after connectivity failure", androidAccountSheet.includes("onRefresh: () -> Unit") && androidAccountSheet.includes("onRefresh, enabled = !state.isSubmitting"));
 assert("Android HttpClient uses the persistent session cookie jar", androidNetworkModule.includes("PersistentSessionCookieJar") && androidNetworkModule.includes(".cookieJar(cookieJar)"));
 assert("Android app enables Kotlin serialization for secure cookie storage", androidAppGradle.includes('id("org.jetbrains.kotlin.plugin.serialization")'));
 assert("Order checkout locks coupon row before consuming usage", orderApi.includes('.for("update")') && orderApi.includes("tx.update(coupons)"));
