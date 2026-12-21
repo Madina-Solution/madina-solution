@@ -37,7 +37,7 @@ export const checkoutQuoteSchema = z.object({
 
 export const checkoutSchema = z.object({
   customer: checkoutCustomerSchema,
-  address: checkoutAddressSchema,
+  address: checkoutAddressSchema.optional(),
   addressId: z.string().uuid().optional(),
   deliveryMethod: z.enum(["pickup", "delivery"]),
   paymentMethodId: z.string().uuid("Metode pembayaran wajib dipilih"),
@@ -45,9 +45,21 @@ export const checkoutSchema = z.object({
   items: z.array(checkoutItemSchema).min(1, "Keranjang tidak boleh kosong").max(50, "Maksimal 50 item per pesanan."),
   notes: z.string().max(2000).optional(),
   couponCode: z.string().max(50).optional(),
-}).refine((data) => data.deliveryMethod !== "delivery" || Boolean(data.shippingMethodId), {
-  message: "Metode pengiriman wajib dipilih",
-  path: ["shippingMethodId"],
+}).superRefine((data, context) => {
+  if (data.deliveryMethod === "delivery" && !data.shippingMethodId) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Metode pengiriman wajib dipilih",
+      path: ["shippingMethodId"],
+    });
+  }
+  if (data.deliveryMethod === "delivery" && !data.address) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Alamat pengiriman wajib diisi",
+      path: ["address"],
+    });
+  }
 });
 
 export type CheckoutData = z.infer<typeof checkoutSchema>;
