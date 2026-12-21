@@ -25,7 +25,8 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Order creation | `POST /api/orders` | Server calculates product/service prices and creates order/payment/items atomically; requires `Idempotency-Key`, stores hashed key/scope/payload and replay response | Idempotency and coupon reservation are implemented on this branch; native Retrofit contract exists, UI and deployed smoke test remain pending |
 | Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; cookie auth required |
 | Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; account upload required |
-| Public checkout options | `GET /api/v1/checkout/options` | Read-only list of active payment and shipping methods; rate limited; shipping costs are decimal strings | Added on this branch; needs current-head CI and deployed smoke verification |
+| Public checkout options | `GET /api/v1/checkout/options` | Read-only list of active payment and shipping methods; rate limited; shipping costs are decimal strings | Android `CheckoutApi` and cart shipping choices are connected; deployed smoke verification remains |
+| Checkout quote | `POST /api/v1/checkout/quote` | Shared product/service resolver; server-authoritative options, tier pricing, file ownership, coupon preview and shipping; decimal-string totals; no reservation/price lock | Added on this branch; Android cart refreshes quote on item/shipping/coupon changes; current-head CI and deployed smoke verification remain |
 | Public navigation | `GET /api/navigation` | Public navigation data | Optional for Android; native app may use a smaller native navigation model |
 
 ## 2. Verified integration blockers
@@ -74,6 +75,16 @@ The admin list routes remain restricted:
 - `GET /api/admin/shipping-methods` requires `settings.read`.
 
 A separate public `GET /api/v1/checkout/options` endpoint has now been added on this branch. It returns only active payment/shipping methods, whitelists customer-facing fields, applies a rate limit and serializes shipping cost as a decimal string. Android now has a Retrofit `CheckoutApi`, DTOs and serialization tests for this response. The endpoint still requires current-head CI and a deployed smoke test before native checkout can rely on it. Bank account name/number/instructions are returned only because these fields are configured as customer-facing transfer instructions. Provider secrets, disabled methods and internal reconciliation fields are not selected.
+
+### Android cart and quote integration
+
+Android now stores cart drafts in an AES-GCM encrypted blob using a distinct Android Keystore key. It restores cart lines, supports product/service configuration and quantity changes, selects pickup or active shipping methods, applies a coupon code and refreshes the server quote. Prices shown in the cart come from `POST /api/v1/checkout/quote`; client-side amounts are not trusted.
+
+Limitations remaining:
+- Required file-upload options are blocked in the native configurator because native multipart upload is not implemented. Customers must use the website for those file inputs.
+- The native order submit flow, checkout contact/address form and payment initiation are not implemented yet.
+- The quote is not a reservation or price lock; `POST /api/orders` recalculates again.
+- Native idempotency-key lifecycle across app/process death still needs to be wired to the order submit button.
 
 ### D. Cart and coupon contracts need correction
 
