@@ -21,10 +21,20 @@ for (const marker of ["GoogleAuthProvider", "GithubAuthProvider", 'providerName:
 const server = fs.readFileSync(path.join(root, "src/app/api/auth/firebase/route.ts"), "utf8");
 const verifier = fs.readFileSync(path.join(root, "src/lib/auth/firebase-server.ts"), "utf8");
 if (!server.includes('body?.provider === "github"')) errors.push("firebase auth route: GitHub provider is not accepted");
-if (!verifier.includes('provider !== "github.com"') || !verifier.includes("payload.email_verified !== true")) {
-  errors.push("firebase-server.ts: verified GitHub provider and verified email checks are missing");
+if (!server.includes("providerAccessToken") || !server.includes("verifyFirebaseIdToken(idToken, provider, providerAccessToken)")) {
+  errors.push("firebase auth route: provider access token is not verified");
 }
-for (const marker of ["verifyFirebaseIdToken", "firebaseUid", "createSession", "identity.provider !== expectedProvider"]) {
+for (const marker of [
+  'provider !== "github.com"',
+  "https://api.github.com/user/emails",
+  "verified === true",
+  "https://openidconnect.googleapis.com/v1/userinfo",
+  "profile.email_verified !== true",
+  "firebaseClaims.identities",
+]) {
+  if (!verifier.includes(marker)) errors.push(`firebase-server.ts: missing provider verification rule ${marker}`);
+}
+for (const marker of ["verifyFirebaseIdToken", "firebaseUid", "createSession", "identity.provider"]) {
   if (!server.includes(marker)) errors.push(`firebase auth route: missing ${marker}`);
 }
 if (errors.length) {
@@ -32,4 +42,4 @@ if (errors.length) {
   errors.forEach((e) => console.error(`- ${e}`));
   process.exit(1);
 }
-console.log("Social auth validation passed: Google/GitHub client providers, verified Firebase identity and server session bridge are present.");
+console.log("Social auth validation passed: Google/GitHub OAuth tokens, provider email verification, Firebase identity matching and server session bridge are present.");
