@@ -274,5 +274,14 @@ A second pass checked schema-aware, aggregate-only indicators on the staging bra
 ### Android backend integration review — 2026-12-21
 
 - Added `docs/rebuild/ANDROID_BACKEND_API_GAPS.md`, based on a route-by-route review of the current branch.
-- Confirmed mobile blockers include cookie-only web sessions with no Android CookieJar, no native social sign-in/session lifecycle, Firebase Console GitHub OAuth configuration and real sign-in tests still unverified, product-only legacy cart validation, missing shared product/service quote and order idempotency, and floating-point money transport. Web social auth now targets Google/GitHub with server-side provider-ID matching and direct provider email verification. A public checkout-options endpoint and transactional coupon validation have also been added to the branch.
+- Confirmed mobile blockers include cookie-only web sessions with no Android CookieJar, no native social sign-in/session lifecycle, Firebase Console GitHub OAuth configuration and real sign-in tests still unverified, product-only legacy cart validation and missing shared product/service quote. Web social auth now targets Google/GitHub with server-side provider-ID matching and direct provider email verification. Public checkout options, transactional coupon validation, required order idempotency and decimal-string order-create amounts have been added to the branch; Android Retrofit contracts and serialization tests now cover checkout options and order creation.
 - These are implementation gates, not claims that Android currently supports checkout or account management.
+
+### Order idempotency and native order API — 2026-12-21
+
+- Added migration `drizzle/0013_order_idempotency/migration.sql` and matching Drizzle/schema-sync declarations for four nullable historical-safe columns on `orders`, plus a unique index on the hashed idempotency key.
+- `POST /api/orders` now requires a bounded `Idempotency-Key`. It stores SHA-256/HMAC hashes, scopes the key to the authenticated user or guest contact pair, fingerprints the validated payload, and stores the first response in the same transaction as the order/payment/items/history. Exact retries replay the original response; key reuse with another payload/scope returns 409.
+- Web checkout persists the UUID key in `sessionStorage` for ambiguous network/5xx retries and clears it after a definitive response. It now includes the entered coupon code in the authoritative order request.
+- Checkout-options and order-create endpoints return shipping/total amounts as decimal strings. The web UI converts only the displayed total; Android DTOs preserve decimal strings.
+- Added Android `OrdersApi`, Hilt provider, request/response DTOs, UUID key generator and serialization tests. No Android checkout UI or native persistent retry state exists yet.
+- Added static commerce contract checks and database-schema validation for the new idempotency fields. No database migration was executed in Neon; the SQL exists only in the PR branch.
