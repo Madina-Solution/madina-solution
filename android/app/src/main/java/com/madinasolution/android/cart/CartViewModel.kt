@@ -4,6 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.madinasolution.core.network.CheckoutOptionsResponse
 import com.madinasolution.core.network.CheckoutQuoteResponse
+import com.madinasolution.core.network.CreateOrderRequest
+import com.madinasolution.core.network.CreatedOrder
+import com.madinasolution.core.network.OrderAddressRequest
+import com.madinasolution.core.network.OrderCustomerRequest
+import com.madinasolution.core.network.OrderItemRequest
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -19,11 +26,14 @@ data class CartUiState(
     val checkoutOptions: CheckoutOptionsResponse? = null,
     val deliveryMethod: String = "pickup",
     val shippingMethodId: String? = null,
+    val paymentMethodId: String? = null,
     val couponInput: String = "",
     val appliedCouponCode: String? = null,
     val quote: CheckoutQuoteResponse? = null,
     val isLoading: Boolean = true,
     val isQuoting: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val orderResult: CreatedOrder? = null,
     val error: String? = null,
     val optionsError: String? = null,
 )
@@ -31,6 +41,7 @@ data class CartUiState(
 @HiltViewModel
 class CartViewModel @Inject constructor(
     private val repository: CartRepository,
+    private val json: Json,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CartUiState())
     val state = _state.asStateFlow()
@@ -66,6 +77,8 @@ class CartViewModel @Inject constructor(
                     checkoutOptions = options,
                     shippingMethodId = selected.shippingMethodId
                         ?: options.shippingMethods.firstOrNull()?.id,
+                    paymentMethodId = selected.paymentMethodId
+                        ?: options.paymentMethods.firstOrNull()?.id,
                     optionsError = null,
                 )
                 refreshQuote()
@@ -118,6 +131,11 @@ class CartViewModel @Inject constructor(
         refreshQuote()
     }
 
+    fun setPaymentMethod(id: String) {
+        if (_state.value.checkoutOptions?.paymentMethods?.none { it.id == id } != false) return
+        _state.value = _state.value.copy(paymentMethodId = id, error = null)
+    }
+
     fun updateCouponInput(value: String) {
         _state.value = _state.value.copy(couponInput = value.take(50))
     }
@@ -140,6 +158,7 @@ class CartViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     checkoutOptions = options,
                     shippingMethodId = _state.value.shippingMethodId ?: options.shippingMethods.firstOrNull()?.id,
+                    paymentMethodId = _state.value.paymentMethodId ?: options.paymentMethods.firstOrNull()?.id,
                     optionsError = null,
                 )
                 refreshQuote()
@@ -216,6 +235,102 @@ class CartViewModel @Inject constructor(
         }
     }
 
+    fun submitOrder(
+        customer: OrderCustomerRequest,
+        address: OrderAddressRequest?,
+        notes: String,
+    ) {
+        val snapshot = _state.value
+        if (snapshot.isSubmitting) return
+        if (snapshot.items.isEmpty()) {
+            _state.value = snapshot.copy(error = "Keranjang masih kosong.")
+            return
+        }
+        if (snapshot.paymentMethodId.isNullOrBlank()) {
+            _state.value = snapshot.copy(error = "Pilih metode pembayaran terlebih dahulu.")
+            return
+        }
+        if (snapshot.deliveryMethod == "delivery" &&
+            (snapshot.shippingMethodId.isNullOrBlank() || address == null)
+        ) {
+            _state.value = snapshot.copy(error = "Lengkapi alamat dan metode pengiriman.")
+            return
+        }
+        if (snapshot.isQuoting || snapshot.quote == null) {
+            _state.value = snapshot.copy(error = "Tunggu sampai harga berhasil dihitung dari server.")
+            return
+        }
+
+        _state.value = snapshot.copy(isSubmitting = true, error = null)
+        viewModelScope.launch {
+            try {
+                val idempotencyKey = repository.getOrCreateOrderKey()
+                val request = CreateOrderRequest(
+                    customer = customer,
+                    address = if (snapshot.deliveryMethod == "delivery") address else null,
+                    deliveryMethod = snapshot.deliveryMethod,
+                    paymentMethodId = snapshot.paymentMethodId,
+                    shippingMethodId = if (snapshot.deliveryMethod == "delivery") snapshot.shippingMethodId else null,
+                    items = snapshot.items.map { item ->
+                        OrderItemRequest(
+                            productId = item.productId,
+                            serviceId = item.serviceId,
+                            quantity = item.quantity,
+                            selectedOptions = item.selectedOptions,
+                            notes = item.notes.ifBlank { null },
+                        )
+                    },
+                    notes = notes.trim().takeIf(String::isNotBlank),
+                    couponCode = snapshot.appliedCouponCode,
+                )
+
+                val response = repository.createOrder(idempotencyKey, request)
+                if (!response.isSuccessful) {
+                    val payload = response.errorBody()?.string().orEmpty()
+                    val message = runCatching {
+                        json.decodeFromString<com.madinasolution.core.network.OrderCreationResponse>(payload).error?.message
+                    }.getOrNull()
+                    // A definitive 4xx means the payload was rejected; after
+                    // correction a fresh request must use a new idempotency key.
+                    // Keep the key for 5xx/network failures where commit state is unknown.
+                    if (response.code() in 400..499) repository.clearOrderKey()
+                    throw CartException(message ?: "Pesanan belum dapat dibuat (HTTP ${response.code()}).")
+                }
+
+                val body = response.body()
+                val order = body?.order
+                if (body?.success != true || order == null) {
+                    throw CartException(body?.error?.message ?: "Server belum mengembalikan nomor pesanan.")
+                }
+
+                repository.clearCart()
+                _state.value = _state.value.copy(
+                    items = emptyList(),
+                    quote = null,
+                    isSubmitting = false,
+                    orderResult = order,
+                    error = null,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(
+                    isSubmitting = false,
+                    error = error.message ?: "Pesanan belum dapat dikirim. Ulangi dengan data yang sama agar tidak membuat pesanan ganda.",
+                )
+            }
+        }
+    }
+
+    fun dismissOrderResult() {
+        _state.value = _state.value.copy(orderResult = null, error = null)
+    }
+
+    private companion object {
+        const val MAX_CART_LINES = 50
+        const val MAX_QUANTITY = 1_000_000
+    }
+}
     private companion object {
         const val MAX_CART_LINES = 50
         const val MAX_QUANTITY = 1_000_000
