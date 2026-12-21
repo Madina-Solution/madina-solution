@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash, createHmac } from "node:crypto";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
 import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
@@ -6,6 +7,53 @@ import { eq, and } from "drizzle-orm";
 import { checkoutSchema } from "@/lib/validations/checkout";
 import { generateOrderNumber } from "@/lib/order-number";
 import type { ProductOption } from "@/db/schema";
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._~-]{16,128}$/;
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? "null";
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(",")}]`;
+  }
+
+  const record = value as Record<string, unknown>;
+  const entries = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableSerialize(record[key])}`);
+  return `{${entries.join(",")}}`;
+}
+
+function createIdempotencyHashes(
+  key: string,
+  data: { customer: { email: string; phone: string } },
+  userId: string | null,
+) {
+  const sessionSecret = process.env.SESSION_SECRET;
+  if (!sessionSecret && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required for order idempotency");
+  }
+
+  const secret = sessionSecret || "dev-only-local-secret-min-32-chars-do-not-use-in-prod";
+  const scope = userId
+    ? `user:${userId}`
+    : `guest:${data.customer.email.trim().toLowerCase()}:${data.customer.phone.trim()}`;
+
+  return {
+    keyHash: createHash("sha256").update(key).digest("hex"),
+    scopeHash: createHmac("sha256", secret).update(scope).digest("hex"),
+    requestHash: createHash("sha256").update(stableSerialize(data)).digest("hex"),
+  };
+}
+
+function isPostgresUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "23505";
+}
 
 class OrderRequestError extends Error {
   constructor(
@@ -35,6 +83,36 @@ export async function POST(request: NextRequest) {
 
     const data = parsed.data;
     const session = await getSession();
+    const idempotencyKey = request.headers.get("Idempotency-Key")?.trim() || "";
+    if (!IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
+      return NextResponse.json(
+        { success: false, error: { code: "IDEMPOTENCY_KEY_REQUIRED", message: "Kunci Idempotency-Key wajib berupa 16–128 karakter aman." } },
+        { status: 400 },
+      );
+    }
+
+    const idempotency = createIdempotencyHashes(idempotencyKey, data, session?.userId || null);
+    const [previousOrder] = await db.select({
+      scopeHash: orders.idempotencyScopeHash,
+      requestHash: orders.idempotencyRequestHash,
+      response: orders.idempotencyResponse,
+    }).from(orders).where(eq(orders.idempotencyKeyHash, idempotency.keyHash)).limit(1);
+
+    if (previousOrder) {
+      if (previousOrder.scopeHash !== idempotency.scopeHash || previousOrder.requestHash !== idempotency.requestHash) {
+        return NextResponse.json(
+          { success: false, error: { code: "IDEMPOTENCY_KEY_REUSED", message: "Kunci permintaan sudah digunakan dengan data checkout berbeda." } },
+          { status: 409 },
+        );
+      }
+      if (!previousOrder.response) {
+        return NextResponse.json(
+          { success: false, error: { code: "IDEMPOTENCY_RESULT_UNAVAILABLE", message: "Hasil pesanan belum tersedia. Gunakan kunci yang sama untuk mencoba kembali." } },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json(previousOrder.response);
+    }
 
     // Authenticated checkout uses the current account profile and an owned saved address when selected.
     const accountUser = session?.userId
@@ -246,6 +324,9 @@ export async function POST(request: NextRequest) {
           total: String(orderTotal),
           couponId,
           notes: data.notes,
+          idempotencyKeyHash: idempotency.keyHash,
+          idempotencyScopeHash: idempotency.scopeHash,
+          idempotencyRequestHash: idempotency.requestHash,
         })
         .returning();
 
@@ -303,30 +384,60 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return newOrder;
+      const responsePayload: Record<string, unknown> = {
+        success: true,
+        order: {
+          id: newOrder.id,
+          orderNumber: newOrder.orderNumber,
+          status: newOrder.status,
+          total: Number(newOrder.total),
+          shippingCost: Number(newOrder.shippingCost),
+          createdAt: newOrder.createdAt,
+        },
+        paymentMethod: {
+          id: paymentMethod.id,
+          type: paymentMethod.type,
+          name: paymentMethod.name,
+          bankName: paymentMethod.bankName,
+          accountNumber: paymentMethod.accountNumber,
+          accountHolder: paymentMethod.accountHolder,
+          instructions: paymentMethod.instructions,
+        },
+      };
+
+      // Persist the exact first response in the same transaction as the
+      // order, payment, items, history and idempotency key.
+      await tx.update(orders)
+        .set({ idempotencyResponse: responsePayload })
+        .where(eq(orders.id, newOrder.id));
+
+      return responsePayload;
     });
 
-    return NextResponse.json({
-      success: true,
-      order: {
-        id: result.id,
-        orderNumber: result.orderNumber,
-        status: result.status,
-        total: Number(result.total),
-        shippingCost: Number(result.shippingCost),
-        createdAt: result.createdAt,
-      },
-      paymentMethod: {
-        id: paymentMethod.id,
-        type: paymentMethod.type,
-        name: paymentMethod.name,
-        bankName: paymentMethod.bankName,
-        accountNumber: paymentMethod.accountNumber,
-        accountHolder: paymentMethod.accountHolder,
-        instructions: paymentMethod.instructions,
-      },
-    });
+    return NextResponse.json(result);
   } catch (error) {
+    if (isPostgresUniqueViolation(error)) {
+      // A concurrent request with the same key may have committed while this
+      // transaction was waiting on the unique index.
+      const [existingOrder] = await db.select({
+        scopeHash: orders.idempotencyScopeHash,
+        requestHash: orders.idempotencyRequestHash,
+        response: orders.idempotencyResponse,
+      }).from(orders).where(eq(orders.idempotencyKeyHash, createHash("sha256")
+        .update(request.headers.get("Idempotency-Key")?.trim() || "")
+        .digest("hex"))).limit(1);
+
+      if (existingOrder) {
+        if (existingOrder.scopeHash !== idempotencyScopeHashFallback(request) ||
+            existingOrder.requestHash !== requestHashFallback(request)) {
+          return NextResponse.json(
+            { success: false, error: { code: "IDEMPOTENCY_KEY_REUSED", message: "Kunci permintaan sudah digunakan dengan data checkout berbeda." } },
+            { status: 409 },
+          );
+        }
+        if (existingOrder.response) return NextResponse.json(existingOrder.response);
+      }
+    }
     if (error instanceof OrderRequestError) {
       return NextResponse.json(
         { success: false, error: { code: error.code, message: error.message } },
