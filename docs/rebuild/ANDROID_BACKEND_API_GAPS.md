@@ -12,10 +12,10 @@ This is a source-code review of the current rebuild branch. It is not a live API
 |---|---|---|---|
 | Public catalogue | `GET /api/v1/catalog` | Read-only product/service list, query, kind, page and page size | Used by current Android MVP |
 | Catalogue detail | `GET /api/v1/catalog/{kind}/{slug}` | Read-only product/service detail | Used by current Android MVP |
-| Login | `POST /api/auth/login` | Email/password; creates `madina_session` cookie | Backend exists; native cookie persistence missing |
-| Registration | `POST /api/auth/register` | Creates customer and session cookie | Backend exists; native cookie persistence missing |
-| Current identity | `GET /api/auth/me` | Reads current session cookie; returns user or null | Backend exists; native cookie persistence missing |
-| Logout | `POST /api/auth/logout` | Deletes browser session cookie | Backend exists; native cookie persistence missing |
+| Login | `POST /api/auth/login` | Email/password; creates `madina_session` cookie | Android `AuthApi` and encrypted persistent OkHttp CookieJar are now present; login UI/repository not yet built |
+| Registration | `POST /api/auth/register` | Creates customer and session cookie | Android `AuthApi` and encrypted persistent OkHttp CookieJar are now present; registration UI not yet built |
+| Current identity | `GET /api/auth/me` | Reads current session cookie; returns user or null | Android `AuthApi` contract is present; account-state repository/ViewModel remains to be implemented |
+| Logout | `POST /api/auth/logout` | Expires `madina_session` cookie | Android `AuthApi` and CookieJar expiry handling are present; logout UI remains to be built |
 | Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token and signed provider identity; also verifies Google email through OIDC UserInfo or GitHub email through `/user/emails`; creates session cookie | Web UI/client and server route now target Google + GitHub; Firebase Console provider credentials and real sign-in smoke tests remain unverified |
 | Customer profile | `GET/PATCH /api/account/profile` | Session-scoped profile read/update | Existing; cookie auth required |
 | Customer addresses | `GET/POST /api/account/addresses` | Session-scoped list/create | Existing; cookie auth required |
@@ -30,22 +30,23 @@ This is a source-code review of the current rebuild branch. It is not a live API
 
 ## 2. Verified integration blockers
 
-### A. Native session handling is not implemented
+### A. Android session transport is implemented as a transitional encrypted cookie jar
 
-The backend `createSession()` signs a seven-day HS256 JWT and sets it as the HttpOnly `madina_session` cookie. The current Android OkHttp client is created without an explicit `CookieJar`, so it uses the default no-cookie behavior. Login/register/Firebase exchange may succeed at HTTP level, but the Android client will not automatically retain the returned session cookie for subsequent account and checkout requests.
+The backend `createSession()` signs a seven-day HS256 JWT and sets it as the HttpOnly `madina_session` cookie. Android now has:
+- `AuthApi` for email/password login, registration, `/api/auth/me` and logout.
+- A custom OkHttp `CookieJar` that accepts only `madina_session` from the configured HTTPS API origin.
+- AES-GCM encryption with a non-exportable Android Keystore key; the ciphertext is stored in private app preferences. Invalidated/corrupt keys clear the stored cookie and require re-login.
+- OkHttp registration through the Hilt network module.
 
-**Required decision before account implementation:**
+This means the Android HTTP client can retain the web session cookie across app restarts, but the UI, repository, ViewModel and process-death/device tests are not yet implemented. The session expires after seven days and there is no refresh endpoint or server-side revocation record. Client logout removes the cookie, but a copied JWT would remain cryptographically valid until expiry. Treat this as a bridge to native accounts, not the final mobile identity architecture.
 
-Preferred long-term design is a dedicated mobile session contract:
-- Short-lived access token, explicit audience and issuer, customer-only scope, and a clear expiry.
-- Opaque refresh token stored hashed on the server, tied to a device/session record, rotated on use, and revocable on logout or account security events.
-- Rate-limited refresh and login endpoints; no long-lived access token in logs or crash reports.
-- Android stores refresh credentials using Android Keystore-backed encrypted storage; access tokens remain in memory where practical.
-- Backend authorization accepts mobile bearer access tokens without weakening existing web cookie checks.
+**Long-term hardening remains:**
+- Add opaque per-device sessions and hashed, rotating refresh tokens with server-side revocation.
+- Add a native access-token audience/scope contract without weakening existing web cookie checks.
+- Test key invalidation, corrupt preference recovery, app reinstall, process death, relaunch, expiry, logout and replay behavior.
+- Never put session values in plain SharedPreferences, logs, analytics, crash reports or backups.
 
-A transitional alternative is a persistent encrypted OkHttp CookieJar that stores only the allow-listed `madina_session` cookie. This reuses the current seven-day stateless session and offers weaker revocation semantics. Do not implement a plain-text SharedPreferences cookie store.
-
-Do not add checkout or customer account UI until one of these session strategies is implemented and verified through process death, app relaunch, expiry and logout tests.
+Account UI can now be developed against the current cookie bridge, but the above lifecycle tests are required before declaring production authentication ready.
 
 ### B. Google/GitHub social auth is implemented in source; provider configuration still needs verification
 
