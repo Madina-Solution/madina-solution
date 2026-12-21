@@ -38,7 +38,7 @@ const carousel = read("src/components/ui/media-carousel.tsx");
 assert("Services support database-driven customer options", schema.includes('options: jsonb("options")') && serviceOrder.includes("ServiceConfiguration"));
 assert("Products and services support physical/digital/hybrid fulfillment", schema.includes('fulfillmentType: varchar("fulfillment_type"') && orderApi.includes("fulfillmentType"));
 assert("Checkout accepts either productId or serviceId", checkout.includes("serviceId") && checkout.includes("!== Boolean(item.serviceId)"));
-assert("Order API validates service/product configuration server-side", orderApi.includes("serviceOptions") && orderApi.includes("productOptions"));
+assert("Order API delegates product/service configuration validation to the shared server resolver", orderApi.includes("resolveCheckoutItems(data.items") && sharedQuoteEngine.includes("validateAndPriceOptions"));
 assert("Order API and quote API use the same product/service resolver", orderApi.includes("resolveCheckoutItems(data.items") && checkoutQuoteApi.includes("resolveCheckoutItems(parsed.data.items"));
 assert("Shared resolver validates owned uploads, server tier pricing and minor-unit amounts", sharedQuoteEngine.includes("AUTH_REQUIRED_FOR_UPLOAD") && sharedQuoteEngine.includes("productPricingTiers") && sharedQuoteEngine.includes("BigInt"));
 assert("Required checkbox options must be explicitly checked", sharedQuoteEngine.includes('option.type === "checkbox"') && sharedQuoteEngine.includes('value !== "true"'));
