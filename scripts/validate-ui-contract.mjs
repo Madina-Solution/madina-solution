@@ -18,6 +18,11 @@ assert('Public layout consumes the same site config', publicLayout.includes('get
 assert('Admin layout requires explicit admin.access', adminLayout.includes('hasAnyPermission(session.role, ["admin.access"])'));
 assert('Admin shell uses the centralized admin.access permission instead of a duplicate role allow-list', !adminShell.includes('ADMIN_ROLES') && adminShell.includes('hasPermission(user.role, "admin.access")'));
 assert('Admin navigation uses concise Indonesian workspaces', ['Penjualan', 'Katalog & Konten', 'Studio & Produksi', 'Keuangan', 'Sistem & Pengaturan'].every((label) => adminShell.includes(`label: "${label}"`)));
+const accountLayout = read("src/app/(public)/account/layout.tsx");
+assert("Customer workspace has five primary destinations", ["Ringkasan", "Pesanan", "Favorit", "Pesan", "Profil"].every((label) => accountLayout.includes(`label: "${label}"`)));
+assert("Secondary account destinations are grouped behind Lainnya", accountLayout.includes("Pengaturan lainnya") && ["Alamat", "Keuangan", "Pengaturan"].every((label) => accountLayout.includes(`label: "${label}"`)));
+assert("Notifications remain reachable from the account header", accountLayout.includes("<NotificationBell className=\"shrink-0\" />"));
+
 const adminDashboard = read("src/app/(admin)/admin/page.tsx");
 assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
