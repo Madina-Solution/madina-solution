@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const items = await resolveCheckoutItems(parsed.data.items, session?.userId || null);
     const subtotalMinor = sumCheckoutSubtotalMinor(items);
 
-    let shippingCostMinor = 0n;
+    let shippingCostMinor = BigInt(0);
     let selectedShipping = null;
     if (parsed.data.deliveryMethod === "delivery") {
       const [shipping] = await db.select({
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
       shippingCostMinor = decimalToMinorUnits(shipping.cost);
     }
 
-    let discountMinor = 0n;
+    let discountMinor = BigInt(0);
     let appliedCoupon: { code: string; discount: string } | null = null;
     if (parsed.data.couponCode?.trim()) {
       const [coupon] = await db.select().from(coupons).where(and(
