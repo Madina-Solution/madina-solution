@@ -68,6 +68,35 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
   const [proofSaved, setProofSaved] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const orderIdempotencyKey = React.useRef<string | null>(null);
+  const getOrderIdempotencyKey = React.useCallback(() => {
+    if (orderIdempotencyKey.current) return orderIdempotencyKey.current;
+    try {
+      const stored = window.sessionStorage.getItem("madina-checkout-idempotency-key");
+      if (stored && /^[A-Za-z0-9._~-]{16,128}$/.test(stored)) {
+        orderIdempotencyKey.current = stored;
+        return stored;
+      }
+    } catch {
+      // Continue with an in-memory key when session storage is unavailable.
+    }
+    const generated = crypto.randomUUID();
+    orderIdempotencyKey.current = generated;
+    try {
+      window.sessionStorage.setItem("madina-checkout-idempotency-key", generated);
+    } catch {
+      // The key remains available in this mounted checkout instance.
+    }
+    return generated;
+  }, []);
+
+  const resetOrderIdempotencyKey = React.useCallback(() => {
+    orderIdempotencyKey.current = null;
+    try {
+      window.sessionStorage.removeItem("madina-checkout-idempotency-key");
+    } catch {
+      // Ignore blocked browser storage.
+    }
+  }, []);
 
   const selectedShipping = shippingMethods.find((m) => m.id === shippingMethodId) || null;
   const shippingCost = deliveryMethod === "pickup" ? 0 : selectedShipping?.cost || 0;
@@ -162,7 +191,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
     }
 
     setIsSubmitting(true);
-    const idempotencyKey = orderIdempotencyKey.current ?? (orderIdempotencyKey.current = crypto.randomUUID());
+    const idempotencyKey = getOrderIdempotencyKey();
     try {
       const payload = {
         customer: fd.customer,
@@ -178,6 +207,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
           notes: item.notes || undefined,
         })),
         notes: fd.notes,
+        couponCode: fd.couponCode?.trim() || undefined,
       };
 
       const response = await fetch("/api/orders", {
@@ -191,7 +221,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
       if (!response.ok || !result.success) {
         // A definitive client response means this key can be discarded. Keep
         // it on network/5xx failures so a retry replays any committed order.
-        if (response.status < 500) orderIdempotencyKey.current = null;
+        if (response.status < 500) resetOrderIdempotencyKey();
         toast({
           type: "error",
           title: "Gagal membuat pesanan",
@@ -207,7 +237,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
         paymentMethod: result.paymentMethod || null,
       });
       setStep("success");
-      orderIdempotencyKey.current = null;
+      resetOrderIdempotencyKey();
       clearCart();
     } catch {
       toast({
