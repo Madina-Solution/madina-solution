@@ -309,3 +309,11 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - The cross-functional monitoring page remains available at the existing `/admin/control-center` URL and is reached from a contextual `Aktivitas & pemantauan` action on the Ringkasan header. No existing URL was removed.
 - Its role-aware content remains distinct: manual payment verification queue, completed-but-unpaid order count, active work count, recent order/payment activity, and shortcuts to customer service, user roles and ledger. The page title/copy now clearly describes monitoring rather than a second general overview.
 - Existing `dashboard.view` route permission and page-level admin access checks remain unchanged; the UI contract guards the single-sidebar-entry pattern.
+
+
+### Customer account server boundary
+
+- The customer account route layout is now a server component that calls getSession() before rendering any account page. Anonymous sessions are redirected to /login; non-customer roles are redirected to /admin.
+- Client-side navigation/auth state remains in the extracted account-shell.tsx, preserving the compact five-destination navigation, grouped secondary settings and notification bell.
+- A UI contract asserts that the account route layout is not a client component and requires the server-side customer role check.
+- This closes the earlier gap where the account page's first response could return an unauthenticated app shell before client redirect. Account APIs already require a session and scope records to session.userId.
