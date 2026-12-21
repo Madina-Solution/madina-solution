@@ -281,3 +281,15 @@ Post-update verification returned zero unredacted external thumbnails/image arra
 - The admin archive UI lists grouped customer threads and restores all archived messages for the selected customer in one action. The API requires `messages.manage` and records `MESSAGE_THREAD_RESTORED` with the number of restored messages.
 - The listing scans a maximum of 500 recent archived messages per request. Add cursor pagination if archived message volume grows beyond this operational bound.
 - Authenticated end-to-end browser verification with a staging role that has `messages.manage` remains a release gate.
+
+
+### Staging database verification of message archive/restore
+
+A reversible SQL-level probe was executed only against Neon staging using the least-privilege `madina_staging_app` role:
+
+1. Inserted one synthetic message between the sanitized staging customer and manager accounts.
+2. Set `deleted_at` and verified it appeared in the archived customer-thread query (`archived_for_customer = 1`).
+3. Cleared `deleted_at` for the archived customer thread and verified the message returned to the active query (`active_after_restore = 1`).
+4. Deleted the synthetic probe row at the end of the test.
+
+The staging table returned to zero rows after cleanup. This verifies the database state transition only; it does not replace authenticated browser/API E2E testing of the admin archive UI and audit event.
