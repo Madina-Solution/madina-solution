@@ -18,7 +18,7 @@ export default function AdminFAQsPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [showForm, setShowForm] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [form, setForm] = React.useState({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } });
+  const [form, setForm] = React.useState({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } });
   const [languageTab, setLanguageTab] = React.useState<"id" | "en">("id");
   const [isSaving, setIsSaving] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function AdminFAQsPage() {
       const url = editId ? `/api/admin/faqs/${editId}` : "/api/admin/faqs";
       const res = await fetch(url, { method: editId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json();
-      if (data.success) { toast({ type: "success", title: editId ? "FAQ diperbarui" : "FAQ dibuat" }); setShowForm(false); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); fetchData(); }
+      if (data.success) { toast({ type: "success", title: editId ? "FAQ diperbarui" : "FAQ dibuat" }); setShowForm(false); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); fetchData(); }
       else toast({ type: "error", title: data.error?.message || "Gagal" });
     } catch { toast({ type: "error", title: "Terjadi kesalahan" }); }
     finally { setIsSaving(false); }
@@ -66,7 +66,7 @@ export default function AdminFAQsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div><h1 className="text-2xl font-bold text-dark">FAQ</h1><p className="mt-1 text-dark-500">{faqs.length} pertanyaan</p></div>
-        <Button onClick={() => { setShowForm(true); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); }}><Plus className="mr-2 h-4 w-4" />Tambah FAQ</Button>
+        <Button onClick={() => { setShowForm(true); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); }}><Plus className="mr-2 h-4 w-4" />Tambah FAQ</Button>
       </div>
 
       {showForm && (
