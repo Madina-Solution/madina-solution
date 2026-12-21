@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
-import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments } from "@/db/schema";
+import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { checkoutSchema } from "@/lib/validations/checkout";
 import { generateOrderNumber } from "@/lib/order-number";
 import type { ProductOption } from "@/db/schema";
+
+class OrderRequestError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "OrderRequestError";
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -149,33 +160,61 @@ export async function POST(request: NextRequest) {
       resolvedShippingMethodId = shippingMethod.id;
     }
 
-    // Apply coupon if provided
-    let orderDiscount = 0;
-    let couponId: string | null = null;
-    if (data.couponCode) {
-      const { coupons: couponsTable } = await import("@/db/schema");
-      const { eq: eqOp, and: andOp } = await import("drizzle-orm");
-      const [coupon] = await db.select().from(couponsTable).where(andOp(eqOp(couponsTable.code, data.couponCode.toUpperCase()), eqOp(couponsTable.isActive, true))).limit(1);
-      if (coupon) {
+    // 3. Create order and reserve coupon usage transactionally.
+    const orderNumber = await generateOrderNumber();
+
+    const result = await db.transaction(async (tx) => {
+      let orderDiscount = 0;
+      let couponId: string | null = null;
+
+      if (data.couponCode) {
+        // Lock the coupon row so concurrent checkouts cannot over-consume it.
+        const [coupon] = await tx
+          .select()
+          .from(coupons)
+          .where(and(eq(coupons.code, data.couponCode.toUpperCase()), eq(coupons.isActive, true)))
+          .limit(1)
+          .for("update");
+
+        if (!coupon) {
+          throw new OrderRequestError("INVALID_COUPON", 400, "Kupon tidak ditemukan atau tidak aktif");
+        }
+
+        const now = new Date();
+        if (coupon.startDate && coupon.startDate > now) {
+          throw new OrderRequestError("COUPON_NOT_STARTED", 400, "Kupon belum mulai berlaku");
+        }
+        if (coupon.endDate && coupon.endDate < now) {
+          throw new OrderRequestError("COUPON_EXPIRED", 400, "Kupon sudah kedaluwarsa");
+        }
+        if (coupon.usageLimit !== null && (coupon.usageCount ?? 0) >= coupon.usageLimit) {
+          throw new OrderRequestError("COUPON_LIMIT_REACHED", 409, "Kupon sudah mencapai batas penggunaan");
+        }
+        if (coupon.minPurchase !== null && orderSubtotal < Number(coupon.minPurchase)) {
+          throw new OrderRequestError("COUPON_MIN_PURCHASE", 400, `Minimum pembelian untuk kupon ini adalah ${coupon.minPurchase}`);
+        }
+
         if (coupon.discountType === "percentage") {
           orderDiscount = (orderSubtotal * Number(coupon.discountValue)) / 100;
-          if (coupon.maxDiscount) orderDiscount = Math.min(orderDiscount, Number(coupon.maxDiscount));
+          if (coupon.maxDiscount !== null) {
+            orderDiscount = Math.min(orderDiscount, Number(coupon.maxDiscount));
+          }
         } else {
           orderDiscount = Number(coupon.discountValue);
         }
         orderDiscount = Math.min(orderDiscount, orderSubtotal);
         couponId = coupon.id;
-        // Increment usage
-        await db.update(couponsTable).set({ usageCount: (coupon.usageCount || 0) + 1 }).where(eqOp(couponsTable.id, coupon.id));
+
+        // This update is in the same transaction as the order. Any later
+        // failure rolls the usage count back with the order.
+        await tx.update(coupons).set({
+          usageCount: (coupon.usageCount ?? 0) + 1,
+          updatedAt: now,
+        }).where(eq(coupons.id, coupon.id));
       }
-    }
 
-    const orderTotal = orderSubtotal - orderDiscount + shippingCost;
+      const orderTotal = orderSubtotal - orderDiscount + shippingCost;
 
-    // 3. Create order transactionally
-    const orderNumber = await generateOrderNumber();
-
-    const result = await db.transaction(async (tx) => {
       // Create order
       const [newOrder] = await tx
         .insert(orders)
@@ -288,6 +327,12 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof OrderRequestError) {
+      return NextResponse.json(
+        { success: false, error: { code: error.code, message: error.message } },
+        { status: error.status },
+      );
+    }
     console.error("Order creation error:", error);
     return NextResponse.json(
       { success: false, error: { code: "SERVER_ERROR", message: "Gagal membuat pesanan. Silakan coba lagi." } },
