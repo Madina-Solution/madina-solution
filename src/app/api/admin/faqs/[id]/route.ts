@@ -38,8 +38,9 @@ export async function DELETE(request: NextRequest, context: Ctx) {
     const session = await getSession();
     if (!session || !hasPermission(session.role, "content.delete")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(faqs).where(eq(faqs.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "FAQ_DELETED", resource: "faqs", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal" } }, { status: 500 }); }
+    const [archived] = await db.update(faqs).set({ isActive: false, updatedAt: new Date() }).where(eq(faqs.id, id)).returning({ id: faqs.id });
+    if (!archived) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "FAQ tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "FAQ_DEACTIVATED", resource: "faqs", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menonaktifkan FAQ" } }, { status: 500 }); }
 }
