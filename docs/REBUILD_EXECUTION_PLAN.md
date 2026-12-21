@@ -177,3 +177,15 @@ Post-update verification returned zero unredacted external thumbnails/image arra
 - Archived rows are grouped by customer thread. Restore clears `messages.deleted_at` for that customer's archived conversation and records `MESSAGE_THREAD_RESTORED` in the audit log.
 - The archive query currently scans up to 500 latest archived messages. Add paging/cursor support if real usage exceeds this bound. Staging verification created two synthetic support messages, archived both, restored them together through the customer-thread update semantics, and confirmed no fixture rows remained.
 - CI's CRUD contract validates the endpoint permission, audit event and UI control. Authenticated staging browser verification remains before calling the complete archive/restore workflow release-ready.
+
+
+### Staging database verification of message archive/restore
+
+A reversible SQL-level probe was executed only against Neon staging using the least-privilege `madina_staging_app` role:
+
+1. Inserted one synthetic message between the sanitized staging customer and manager accounts.
+2. Set `deleted_at` and verified it appeared in the archived customer-thread query (`archived_for_customer = 1`).
+3. Cleared `deleted_at` for the archived customer thread and verified the message returned to the active query (`active_after_restore = 1`).
+4. Deleted the synthetic probe row at the end of the test.
+
+The staging table returned to zero rows after cleanup. This verifies the database state transition only; it does not replace authenticated browser/API E2E testing of the admin archive UI and audit event.
