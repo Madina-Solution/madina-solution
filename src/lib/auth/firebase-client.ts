@@ -43,11 +43,18 @@ export async function signInWithSocialProvider(providerName: "google" | "github"
 
   const result = await signInWithPopup(auth, provider);
   const idToken = await result.user.getIdToken(true);
+  const oauthCredential = providerName === "google"
+    ? GoogleAuthProvider.credentialFromResult(result)
+    : GithubAuthProvider.credentialFromResult(result);
+  const providerAccessToken = oauthCredential?.accessToken;
+  if (!providerAccessToken) {
+    throw new Error("Token OAuth provider tidak tersedia. Silakan ulangi login.");
+  }
 
   const response = await fetch("/api/auth/firebase", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken, provider: providerName }),
+    body: JSON.stringify({ idToken, provider: providerName, providerAccessToken }),
   });
 
   const data = await response.json();
