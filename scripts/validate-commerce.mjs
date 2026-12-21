@@ -23,6 +23,7 @@ const androidAuthRepository = read("android/app/src/main/java/com/madinasolution
 const androidAuthViewModel = read("android/app/src/main/java/com/madinasolution/android/account/AuthViewModel.kt");
 const androidAccountSheet = read("android/app/src/main/java/com/madinasolution/android/account/AccountSheet.kt");
 const androidAppGradle = read("android/app/build.gradle.kts");
+const checkoutValidation = read("src/lib/validations/checkout.ts");
 const cart = read("src/lib/cart/types.ts");
 const serviceDetail = read("src/app/(public)/services/[slug]/page.tsx");
 const serviceOrder = read("src/app/(public)/services/[slug]/order/page.tsx");
@@ -54,6 +55,9 @@ assert("Concurrent transaction replay checks the key before coupon consumption",
 assert("Order idempotency response is committed with order transaction", orderApi.includes(".set({ idempotencyResponse: responsePayload })") && orderApi.includes("tx.update(orders)"));
 assert("Web checkout reuses one idempotency key for ambiguous network retries", checkoutUi.includes("React.useState<string | null>(null)") && checkoutUi.includes('"Idempotency-Key": idempotencyKey'));
 assert("Web checkout sends couponCode to the authoritative order endpoint", checkoutUi.includes("couponCode: fd.couponCode?.trim() || undefined"));
+assert("Pickup checkout does not require a shipping address", checkoutValidation.includes("address: checkoutAddressSchema.optional()") && checkoutValidation.includes('data.deliveryMethod === "delivery" && !data.address'));
+assert("Web checkout omits address payload for pickup", checkoutUi.includes('address: deliveryMethod === "delivery" ? fd.address : undefined'));
+assert("Android order address DTO is optional for pickup", androidOrdersApi.includes("val address: OrderAddressRequest? = null"));
 assert("Order API returns money as decimal strings", orderApi.includes("total: String(newOrder.total)") && orderApi.includes("shippingCost: String(newOrder.shippingCost)"));
 assert("Android OrdersApi sends the Idempotency-Key header", androidOrdersApi.includes('@Header("Idempotency-Key") idempotencyKey'));
 assert("Android order DTO keeps total and shippingCost as strings", androidOrdersApi.includes("val total: String") && androidOrdersApi.includes("val shippingCost: String"));
