@@ -189,3 +189,11 @@ A reversible SQL-level probe was executed only against Neon staging using the le
 4. Deleted the synthetic probe row at the end of the test.
 
 The staging table returned to zero rows after cleanup. This verifies the database state transition only; it does not replace authenticated browser/API E2E testing of the admin archive UI and audit event.
+
+
+## 8.5. Public browsing density follow-up
+
+- Product list initially reveals 12 cards and adds 12 more on the same page. Search/filter/sort URLs are preserved and changing query parameters remounts the reveal component to return to its first batch.
+- Services landing now features four lead services and compact browse-by-need disclosure panels, instead of a full repeated image-card grid for each static navigation item.
+- Homepage cards are capped at 3 services, 4 products, 3 testimonials and 4 FAQs. Duplicate headline statistics were removed from the final CTA; all full listings remain accessible from their dedicated routes.
+- UI contract coverage checks these limits. Latest CI/build/preview verification remains required before this slice is marked release-ready.
