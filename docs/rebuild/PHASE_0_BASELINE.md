@@ -249,3 +249,17 @@ The initial admin shell and dashboard refactor is now included in this branch:
 ## 14. CRUD lifecycle policy
 
 The entity lifecycle matrix is recorded in [ENTITY_LIFECYCLE_MATRIX.md](ENTITY_LIFECYCLE_MATRIX.md). Content/configuration and messages use archive/deactivation; orders and financial ledgers retain explicit state/void/reversal rules; media deletion is irreversible at the storage provider and is presented with a permanent-deletion warning. Archived-message restore UI remains a follow-up gap.
+
+
+### Media-reference masking follow-up
+
+After reviewing all media-like columns in the staging schema, the following inherited production references were also neutralized on staging:
+
+- Product thumbnails and galleries (81 product rows).
+- Service thumbnails and galleries (16 service rows).
+- Category images (8 category rows).
+- Article thumbnails and per-article canonical URL overrides (13 article rows).
+- Portfolio thumbnails and image arrays (18 portfolio rows).
+- Payment-method logos, design revision file/preview URLs, review image arrays, message attachments and order-item design file arrays.
+
+Post-update verification returned zero unredacted external thumbnails/image arrays in those content tables, zero remaining article canonical overrides, zero payment-method logos, zero design file URLs, zero review/message attachments and zero order-item design files. These updates were applied only to the staging child branch. The public brand logo in site settings remains, since it is a public brand asset rather than customer media.
