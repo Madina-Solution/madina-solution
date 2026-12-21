@@ -67,9 +67,12 @@ class AuthViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.value = _state.value.copy(
-                    isSubmitting = false,
-                    error = error.message ?: "Logout gagal. Silakan coba lagi.",
+                // AuthRepository clears the encrypted local cookie in finally,
+                // so the UI must also leave the authenticated state.
+                _state.value = AccountUiState(
+                    user = null,
+                    isLoading = false,
+                    error = error.message ?: "Sesi lokal dihapus, tetapi server logout belum terkonfirmasi.",
                 )
             }
         }
