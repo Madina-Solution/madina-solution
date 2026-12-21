@@ -67,6 +67,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
   const [isSavingProof, setIsSavingProof] = React.useState(false);
   const [proofSaved, setProofSaved] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const orderIdempotencyKey = React.useRef<string | null>(null);
 
   const selectedShipping = shippingMethods.find((m) => m.id === shippingMethodId) || null;
   const shippingCost = deliveryMethod === "pickup" ? 0 : selectedShipping?.cost || 0;
@@ -161,6 +162,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
     }
 
     setIsSubmitting(true);
+    const idempotencyKey = orderIdempotencyKey.current ?? (orderIdempotencyKey.current = crypto.randomUUID());
     try {
       const payload = {
         customer: fd.customer,
@@ -180,13 +182,16 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
 
       const response = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
         body: JSON.stringify(payload),
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
+        // A definitive client response means this key can be discarded. Keep
+        // it on network/5xx failures so a retry replays any committed order.
+        if (response.status < 500) orderIdempotencyKey.current = null;
         toast({
           type: "error",
           title: "Gagal membuat pesanan",
@@ -202,6 +207,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
         paymentMethod: result.paymentMethod || null,
       });
       setStep("success");
+      orderIdempotencyKey.current = null;
       clearCart();
     } catch {
       toast({
