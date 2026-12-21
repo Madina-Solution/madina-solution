@@ -28,7 +28,7 @@ export async function FeaturedProducts() {
     .leftJoin(categories, eq(products.categoryId, categories.id))
     .where(eq(products.isActive, true))
     .orderBy(desc(products.isFeatured), desc(products.createdAt))
-    .limit(6);
+    .limit(4);
 
   if (productList.length === 0) return null;
 
@@ -43,7 +43,7 @@ export async function FeaturedProducts() {
   const ratingMap = new Map(ratingRows.map((r) => [r.productId, { rating: Number(r.avg), reviewCount: r.count }]));
 
   return (
-    <section className="bg-dark-50 py-20 lg:py-28">
+    <section className="bg-dark-50 py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -55,7 +55,7 @@ export async function FeaturedProducts() {
             <Link href="/products">Semua Produk<ArrowRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </div>
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {productList.map((product) => (
             <Link key={product.id} href={`/products/${product.slug}`}>
               <Card className="group h-full overflow-hidden">
