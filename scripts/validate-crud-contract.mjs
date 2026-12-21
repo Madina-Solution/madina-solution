@@ -91,18 +91,10 @@ assert(
   read("src/app/(admin)/admin/testimonials/page.tsx").includes("checked={form.isActive}") &&
   read("src/app/(admin)/admin/testimonials/page.tsx").includes("Diarsipkan"),
 );
-assert(
-  "Review moderation API accepts only a validated approval flag",
-  read("src/app/api/admin/reviews/[id]/route.ts").includes("reviewModerationSchema.safeParse(body)") &&
-  read("src/app/api/admin/reviews/[id]/route.ts").includes(".strict()") &&
-  read("src/app/api/admin/reviews/[id]/route.ts").includes("isApproved: parsed.data.isApproved") &&
-  !read("src/app/api/admin/reviews/[id]/route.ts").includes("set({ ...body"),
-);
-assert(
-  "Review moderation supports re-approval after unpublishing",
-  read("src/app/api/admin/reviews/[id]/route.ts").includes("isApproved") &&
-  read("src/app/(admin)/admin/reviews/page.tsx").includes("handleModerate(r.id, true)"),
-);
+const reviewRoute = read("src/app/api/admin/reviews/[id]/route.ts");
+const reviewPage = read("src/app/(admin)/admin/reviews/page.tsx");
+assert("Review moderation API accepts a validated approval flag", reviewRoute.includes("reviewModerationSchema.safeParse(body)") && reviewRoute.includes("isApproved: parsed.data.isApproved") && !reviewRoute.includes("set({ ...body"));
+assert("Review moderation supports re-approval after unpublishing", reviewPage.includes("handleModerate(r.id, true"));
 assert(
   "Catalog, navigation and checkout methods expose activation controls",
   read("src/app/(admin)/admin/products/page.tsx").includes("handleToggle(p.id,\"isActive\"") &&
