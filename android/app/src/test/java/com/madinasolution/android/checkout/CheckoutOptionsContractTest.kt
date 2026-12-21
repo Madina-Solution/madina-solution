@@ -4,6 +4,9 @@ import com.madinasolution.core.network.AuthApiResponse
 import com.madinasolution.core.network.LoginRequest
 import com.madinasolution.core.network.RegisterRequest
 import com.madinasolution.core.network.CheckoutOptionsResponse
+import com.madinasolution.core.network.CheckoutQuoteItemRequest
+import com.madinasolution.core.network.CheckoutQuoteRequest
+import com.madinasolution.core.network.CheckoutQuoteResponse
 import com.madinasolution.core.network.OrderCreationResponse
 import com.madinasolution.core.network.CreateOrderRequest
 import com.madinasolution.core.network.OrderAddressRequest
@@ -57,6 +60,72 @@ class CheckoutOptionsContractTest {
         assertEquals("15000.00", response.shippingMethods.single().cost)
         assertEquals(2, response.shippingMethods.single().estimatedDaysMin)
         assertEquals(4, response.shippingMethods.single().estimatedDaysMax)
+    }
+
+    @Test
+    fun quoteRequestSupportsProductsServicesShippingAndCoupon() {
+        val request = CheckoutQuoteRequest(
+            deliveryMethod = "delivery",
+            shippingMethodId = "shipping-1",
+            items = listOf(
+                CheckoutQuoteItemRequest(productId = "product-1", quantity = 2),
+                CheckoutQuoteItemRequest(serviceId = "service-1", quantity = 1, selectedOptions = mapOf("size" to "A4")),
+            ),
+            couponCode = "HEMAT10",
+        )
+        val encoded = json.encodeToString(request)
+
+        assertTrue(encoded.contains("\"productId\":\"product-1\""))
+        assertTrue(encoded.contains("\"serviceId\":\"service-1\""))
+        assertTrue(encoded.contains("\"shippingMethodId\":\"shipping-1\""))
+        assertTrue(encoded.contains("\"couponCode\":\"HEMAT10\""))
+    }
+
+    @Test
+    fun quoteResponseKeepsAllMoneyAsDecimalStringsAndMarksPriceUnlocked() {
+        val response = json.decodeFromString<CheckoutQuoteResponse>("""
+            {
+              "success": true,
+              "currency": "IDR",
+              "priceAuthority": "server",
+              "isPriceLocked": false,
+              "items": [
+                {
+                  "productId": "product-1",
+                  "serviceId": null,
+                  "kind": "product",
+                  "name": "Banner",
+                  "quantity": 2,
+                  "unit": "pcs",
+                  "unitPrice": "12500.50",
+                  "subtotal": "25001.00",
+                  "fulfillmentType": "physical"
+                }
+              ],
+              "subtotal": "25001.00",
+              "discount": "2500.10",
+              "shippingCost": "15000.00",
+              "total": "37500.90",
+              "coupon": { "code": "HEMAT10", "discount": "2500.10" },
+              "shippingMethod": {
+                "id": "shipping-1",
+                "name": "Reguler",
+                "courier": "Kurir",
+                "cost": "15000.00",
+                "estimatedDaysMin": 2,
+                "estimatedDaysMax": 4
+              }
+            }
+        """.trimIndent())
+
+        assertEquals("server", response.priceAuthority)
+        assertEquals(false, response.isPriceLocked)
+        assertEquals("25001.00", response.subtotal)
+        assertEquals("2500.10", response.discount)
+        assertEquals("15000.00", response.shippingCost)
+        assertEquals("37500.90", response.total)
+        assertEquals("HEMAT10", response.coupon?.code)
+        assertEquals("25000.50", response.items.single().unitPrice)
     }
 
     @Test
