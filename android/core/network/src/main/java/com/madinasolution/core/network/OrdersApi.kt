@@ -38,7 +38,7 @@ data class OrderItemRequest(
 @Serializable
 data class CreateOrderRequest(
     val customer: OrderCustomerRequest,
-    val address: OrderAddressRequest,
+    val address: OrderAddressRequest? = null,
     val addressId: String? = null,
     val deliveryMethod: String,
     val paymentMethodId: String,
