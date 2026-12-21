@@ -16,7 +16,7 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Registration | `POST /api/auth/register` | Creates customer and session cookie | Backend exists; native cookie persistence missing |
 | Current identity | `GET /api/auth/me` | Reads current session cookie; returns user or null | Backend exists; native cookie persistence missing |
 | Logout | `POST /api/auth/logout` | Deletes browser session cookie | Backend exists; native cookie persistence missing |
-| Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token, `email_verified`, and signed `firebase.sign_in_provider` claim for `google.com` or `github.com`; creates session cookie | Web UI/client and server route now target Google + GitHub; Firebase Console provider credentials and real sign-in smoke tests remain unverified |
+| Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token and signed provider identity; also verifies Google email through OIDC UserInfo or GitHub email through `/user/emails`; creates session cookie | Web UI/client and server route now target Google + GitHub; Firebase Console provider credentials and real sign-in smoke tests remain unverified |
 | Customer profile | `GET/PATCH /api/account/profile` | Session-scoped profile read/update | Existing; cookie auth required |
 | Customer addresses | `GET/POST /api/account/addresses` | Session-scoped list/create | Existing; cookie auth required |
 | Address update/delete | `PATCH/DELETE /api/account/addresses/{id}` | Owner-scoped update/delete | PATCH field whitelist has now been added and is CI-guarded |
@@ -49,11 +49,13 @@ Do not add checkout or customer account UI until one of these session strategies
 
 ### B. Google/GitHub social auth is implemented in source; provider configuration still needs verification
 
-The current web social-auth UI and Firebase exchange now target Google and GitHub. The Firebase client uses `GoogleAuthProvider` and `GithubAuthProvider`; GitHub requests `user:email`. The server verifies the Firebase ID token signature, issuer, audience, authentication time, `email_verified`, and the signed `firebase.sign_in_provider` claim, then compares the verified provider with the requested provider. A client-supplied provider label by itself is not trusted.
+The current web social-auth UI and Firebase exchange now target Google and GitHub. The Firebase client uses `GoogleAuthProvider` and `GithubAuthProvider`; GitHub requests `user:email` and sends the short-lived OAuth access token to the server for one-time verification. The server verifies the Firebase ID token signature, issuer, audience, authentication time and signed `firebase.sign_in_provider` claim. It then calls Google OIDC UserInfo or GitHub `/user` + `/user/emails`, checks a verified email, and matches the provider account ID against Firebase's signed `firebase.identities` claim. A client-supplied provider label alone is not trusted. Provider access tokens are not stored.
 
 Operational configuration is not verified by source changes:
 - Enable GitHub as a Firebase Authentication provider and configure its OAuth Client ID/Secret.
 - Copy the exact callback URL shown by Firebase Console into the GitHub OAuth App. Do not guess the callback URL.
+- Confirm the GitHub OAuth App grants `user:email`; the backend verifies a primary/verified or otherwise matching verified email directly with GitHub's Emails API.
+- The Firebase `email_verified` claim is not required for GitHub because Firebase treats GitHub as an untrusted email provider; the server performs its own GitHub email verification.
 - Confirm the Firebase authorized domains and Vercel environment variables.
 - Run real Google and GitHub sign-in tests against a non-production environment.
 
