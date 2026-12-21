@@ -67,30 +67,30 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
   const [isSavingProof, setIsSavingProof] = React.useState(false);
   const [proofSaved, setProofSaved] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
-  const orderIdempotencyKey = React.useRef<string | null>(null);
+  const [orderIdempotencyKey, setOrderIdempotencyKey] = React.useState<string | null>(null);
   const getOrderIdempotencyKey = React.useCallback(() => {
-    if (orderIdempotencyKey.current) return orderIdempotencyKey.current;
+    if (orderIdempotencyKey) return orderIdempotencyKey;
     try {
       const stored = window.sessionStorage.getItem("madina-checkout-idempotency-key");
       if (stored && /^[A-Za-z0-9._~-]{16,128}$/.test(stored)) {
-        orderIdempotencyKey.current = stored;
+        setOrderIdempotencyKey(stored);
         return stored;
       }
     } catch {
       // Continue with an in-memory key when session storage is unavailable.
     }
     const generated = crypto.randomUUID();
-    orderIdempotencyKey.current = generated;
+    setOrderIdempotencyKey(generated);
     try {
       window.sessionStorage.setItem("madina-checkout-idempotency-key", generated);
     } catch {
       // The key remains available in this mounted checkout instance.
     }
     return generated;
-  }, []);
+  }, [orderIdempotencyKey]);
 
   const resetOrderIdempotencyKey = React.useCallback(() => {
-    orderIdempotencyKey.current = null;
+    setOrderIdempotencyKey(null);
     try {
       window.sessionStorage.removeItem("madina-checkout-idempotency-key");
     } catch {
