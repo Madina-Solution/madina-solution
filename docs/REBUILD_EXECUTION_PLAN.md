@@ -141,3 +141,11 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 - Preview/Development use a separate session secret, manual payment mode and console email mode. Preview's canonical host is the stable Git branch alias. A subsequent code change adds global `noindex` response headers and `robots.txt` exclusion for Preview.
 - Neon protection is not available on the current subscription; the staging branch reports `protected=false`. This is an outstanding plan/access-control limitation, not a completed security control.
 - The branch currently contains an anonymized snapshot, not synthetic fixtures only. Do not restore its parent snapshot or use real production credentials in preview.
+
+
+## 8.2. First admin UX slice
+
+- Admin sidebar navigation is localized and grouped into outcome-oriented workspaces. The old duplicate client-side role allow-list has been removed in favor of the central `admin.access` permission.
+- The admin landing page now focuses on four operational queues, an order pipeline, and six recent orders instead of the former revenue dashboard, eight KPI cards, multiple chart panels, best-seller lists and stacked activity sections.
+- Gross order value is intentionally not labelled as recognized revenue. Build a trustworthy finance KPI only after documenting the definition and reconciling payments, refunds, payouts and settlement records.
+- Preview noindex and private admin routing have passed an HTTP smoke check on the deployed revision. The latest health-label correction is committed but its own deployment still needs verification.
