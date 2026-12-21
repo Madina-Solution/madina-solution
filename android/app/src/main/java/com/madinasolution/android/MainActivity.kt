@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -91,6 +92,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.madinasolution.android.account.AccountSheetContent
 import com.madinasolution.android.account.AuthViewModel
+import com.madinasolution.android.cart.CartSheetContent
+import com.madinasolution.android.cart.CartViewModel
+import com.madinasolution.android.cart.NativeConfigurator
 import com.madinasolution.android.catalog.CatalogState
 import com.madinasolution.android.catalog.CatalogDetailState
 import com.madinasolution.android.catalog.CatalogViewModel
@@ -146,9 +150,11 @@ private fun MadinaTheme(content: @Composable () -> Unit) {
 private fun CatalogScreen(
     viewModel: CatalogViewModel = hiltViewModel(),
     authViewModel: AuthViewModel = hiltViewModel(),
+    cartViewModel: CartViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val accountState by authViewModel.state.collectAsStateWithLifecycle()
+    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
     val detailState by viewModel.detail.collectAsStateWithLifecycle()
@@ -159,6 +165,7 @@ private fun CatalogScreen(
     val context = LocalContext.current
     var selected by remember { mutableStateOf<CatalogItem?>(null) }
     var showAccountSheet by remember { mutableStateOf(false) }
+    var showCartSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -174,7 +181,13 @@ private fun CatalogScreen(
                 } },
                 actions = {
                     IconButton(
-                        onClick = { selected = null; showAccountSheet = true },
+                        onClick = { selected = null; showAccountSheet = false; showCartSheet = true },
+                        modifier = Modifier.semantics { contentDescription = "Keranjang belanja" },
+                    ) {
+                        Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(
+                        onClick = { selected = null; showCartSheet = false; showAccountSheet = true },
                         modifier = Modifier.semantics { contentDescription = "Akun pelanggan" },
                     ) {
                         Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -309,6 +322,26 @@ private fun CatalogScreen(
         }
     }
 
+    if (showCartSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showCartSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            CartSheetContent(
+                state = cartState,
+                onUpdateQuantity = cartViewModel::updateQuantity,
+                onRemoveItem = cartViewModel::removeItem,
+                onClearCart = cartViewModel::clearCart,
+                onSetDeliveryMethod = cartViewModel::setDeliveryMethod,
+                onSetShippingMethod = cartViewModel::setShippingMethod,
+                onCouponInput = cartViewModel::updateCouponInput,
+                onApplyCoupon = cartViewModel::applyCoupon,
+                onRemoveCoupon = cartViewModel::removeCoupon,
+                onRetryOptions = cartViewModel::retryOptions,
+            )
+        }
+    }
+
     selected?.let { item ->
         ModalBottomSheet(
             onDismissRequest = { selected = null; viewModel.clearDetail() },
@@ -400,12 +433,29 @@ private fun CatalogScreen(
                 }
                 }
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-                    SupportButton(
-                        "Tanya tentang item ini",
-                        detailSupportNumber,
-                        detail?.name ?: item.name,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
-                    )
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        detail?.let { detailItem ->
+                            NativeConfigurator(
+                                detail = detailItem,
+                                kind = item.kind,
+                                onAdd = { cartItem ->
+                                    cartViewModel.addItem(cartItem)
+                                    selected = null
+                                    viewModel.clearDetail()
+                                    showCartSheet = true
+                                },
+                            )
+                        }
+                        SupportButton(
+                            "Tanya tentang item ini",
+                            detailSupportNumber,
+                            detail?.name ?: item.name,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
