@@ -21,18 +21,21 @@ export async function POST(request: NextRequest) {
 
     if (!coupon) return NextResponse.json({ success: false, error: { code: "INVALID_COUPON", message: "Kupon tidak ditemukan atau tidak aktif" } }, { status: 404 });
 
-    // Check expiry
-    if (coupon.endDate && new Date(coupon.endDate) < new Date()) {
+    const now = new Date();
+
+    // Mirror the authoritative checkout checks for a consistent preview.
+    if (coupon.startDate && coupon.startDate > now) {
+      return NextResponse.json({ success: false, error: { code: "NOT_STARTED", message: "Kupon belum mulai berlaku" } }, { status: 400 });
+    }
+    if (coupon.endDate && coupon.endDate < now) {
       return NextResponse.json({ success: false, error: { code: "EXPIRED", message: "Kupon sudah kedaluwarsa" } }, { status: 400 });
     }
 
-    // Check usage limit
-    if (coupon.usageLimit && (coupon.usageCount || 0) >= coupon.usageLimit) {
+    if (coupon.usageLimit !== null && (coupon.usageCount ?? 0) >= coupon.usageLimit) {
       return NextResponse.json({ success: false, error: { code: "LIMIT_REACHED", message: "Kupon sudah mencapai batas penggunaan" } }, { status: 400 });
     }
 
-    // Check minimum purchase
-    if (coupon.minPurchase && parsed.data.subtotal < Number(coupon.minPurchase)) {
+    if (coupon.minPurchase !== null && parsed.data.subtotal < Number(coupon.minPurchase)) {
       return NextResponse.json({ success: false, error: { code: "MIN_PURCHASE", message: `Minimum pembelian ${coupon.minPurchase}` } }, { status: 400 });
     }
 
@@ -40,7 +43,7 @@ export async function POST(request: NextRequest) {
     let discount = 0;
     if (coupon.discountType === "percentage") {
       discount = (parsed.data.subtotal * Number(coupon.discountValue)) / 100;
-      if (coupon.maxDiscount) discount = Math.min(discount, Number(coupon.maxDiscount));
+      if (coupon.maxDiscount !== null) discount = Math.min(discount, Number(coupon.maxDiscount));
     } else {
       discount = Number(coupon.discountValue);
     }
