@@ -154,3 +154,17 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 ## 8.3. CRUD lifecycle policy
 
 The current entity-by-entity lifecycle and deletion matrix is maintained in [docs/rebuild/ENTITY_LIFECYCLE_MATRIX.md](./ENTITY_LIFECYCLE_MATRIX.md). It distinguishes reversible deactivation/unpublishing, order cancellation, finance void/reversal, archived messages, and irreversible storage deletion. The current gap is restoration of archived messages through an admin interface; archived messages remain in storage but are not visible in the normal inbox.
+
+
+### Media-reference masking follow-up
+
+After reviewing all media-like columns in the staging schema, the following inherited production references were also neutralized on staging:
+
+- Product thumbnails and galleries (81 product rows).
+- Service thumbnails and galleries (16 service rows).
+- Category images (8 category rows).
+- Article thumbnails and per-article canonical URL overrides (13 article rows).
+- Portfolio thumbnails and image arrays (18 portfolio rows).
+- Payment-method logos, design revision file/preview URLs, review image arrays, message attachments and order-item design file arrays.
+
+Post-update verification returned zero unredacted external thumbnails/image arrays in those content tables, zero remaining article canonical overrides, zero payment-method logos, zero design file URLs, zero review/message attachments and zero order-item design files. These updates were applied only to the staging child branch. The public brand logo in site settings remains, since it is a public brand asset rather than customer media.
