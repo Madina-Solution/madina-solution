@@ -23,8 +23,8 @@ assert("Customer workspace has five primary destinations", ["Ringkasan", "Pesana
 assert("Secondary account destinations are grouped behind Lainnya", accountLayout.includes("Pengaturan lainnya") && ["Alamat", "Keuangan", "Pengaturan"].every((label) => accountLayout.includes(`label: "${label}"`)));
 assert("Notifications remain reachable from the account header", accountLayout.includes("<NotificationBell className=\"shrink-0\" />"));
 
-const productGrid = read("src/app/(public)/products/product-grid.tsx");
-assert("Public catalog reveals products in compact, accessible batches", productGrid.includes("visibleCount") && productGrid.includes("PRODUCT_REVEAL_STEP") && productGrid.includes("Tampilkan produk lainnya") && productGrid.includes("<>") && productGrid.includes("</>"));
+const servicesPage = read("src/app/(public)/services/page.tsx");
+assert("Services landing page shows four featured offers and collapses browse links by need", servicesPage.includes("serviceList.slice(0, 4)") && servicesPage.includes("<details className=\"group mt-3") && servicesPage.includes("Lihat {group.items.length} pilihan"));
 const adminDashboard = read("src/app/(admin)/admin/page.tsx");
 assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
