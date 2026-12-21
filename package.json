@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "validate:navigation": "node scripts/validate-navigation.mjs",
     "validate:integrity": "node scripts/validate-integrity.mjs",
+    "validate:api-security": "node scripts/validate-api-security-contracts.mjs",
     "validate:release": "node scripts/validate-release.mjs",
     "db:seed:rich": "tsx src/db/seed-rich.ts",
     "db:sync": "node scripts/ensure-db-schema.mjs",
