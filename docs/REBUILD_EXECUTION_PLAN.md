@@ -128,7 +128,8 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 
 - No production code or database schema was changed by this phase.
 - No production deployment or Vercel configuration was changed.
-- No database migration, seed, write query, deletion or restore was executed.
+- No database migration, seed, write query, deletion or restore was executed against production.
+- A staging-only additive migration created `messages.deleted_at` and its index on the sanitized Neon child branch. A two-message synthetic archive/restore cycle passed there and left zero fixture records.
 - No complete browser-based visual audit, penetration test, load test, payment-provider sandbox test or backup restore test was completed.
 - A staging branch, protected environment credentials, and public crawler access still require verification.
 
@@ -153,7 +154,7 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 
 ## 8.3. CRUD lifecycle policy
 
-The current entity-by-entity lifecycle and deletion matrix is maintained in [docs/rebuild/ENTITY_LIFECYCLE_MATRIX.md](./ENTITY_LIFECYCLE_MATRIX.md). It distinguishes reversible deactivation/unpublishing, order cancellation, finance void/reversal, archived messages, and irreversible storage deletion. The current gap is restoration of archived messages through an admin interface; archived messages remain in storage but are not visible in the normal inbox.
+The current entity-by-entity lifecycle and deletion matrix is maintained in [docs/rebuild/ENTITY_LIFECYCLE_MATRIX.md](./ENTITY_LIFECYCLE_MATRIX.md). It distinguishes reversible deactivation/unpublishing, order cancellation, finance void/reversal, archived messages, and irreversible storage deletion. The admin archive interface now groups archived messages by customer thread and restores the thread in one action. The remaining gap is authenticated browser-based staging verification; the static CRUD contract and staging database lifecycle test have passed.
 
 
 ### Media-reference masking follow-up
@@ -174,5 +175,5 @@ Post-update verification returned zero unredacted external thumbnails/image arra
 
 - The admin message workspace now includes an **Arsip pesan** panel. The archive listing and restore action are restricted to roles with `messages.manage`.
 - Archived rows are grouped by customer thread. Restore clears `messages.deleted_at` for that customer's archived conversation and records `MESSAGE_THREAD_RESTORED` in the audit log.
-- The archive query currently scans up to 500 latest archived messages. Add paging/cursor support if real usage exceeds this bound.
+- The archive query currently scans up to 500 latest archived messages. Add paging/cursor support if real usage exceeds this bound. Staging verification created two synthetic support messages, archived both, restored them together through the customer-thread update semantics, and confirmed no fixture rows remained.
 - CI's CRUD contract validates the endpoint permission, audit event and UI control. Authenticated staging browser verification remains before calling the complete archive/restore workflow release-ready.
