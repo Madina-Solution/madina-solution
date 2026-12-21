@@ -46,7 +46,15 @@ const SORT_OPTIONS = [
   { value: "rating", label: "Rating Tertinggi" },
 ];
 
+const INITIAL_PRODUCT_COUNT = 12;
+const PRODUCT_REVEAL_STEP = 12;
+
 export function ProductGrid({ products, currentParams, totalCount, categories }: Props) {
+  const [visibleCount, setVisibleCount] = React.useState(INITIAL_PRODUCT_COUNT);
+  React.useEffect(() => {
+    setVisibleCount(INITIAL_PRODUCT_COUNT);
+  }, [products]);
+  const visibleProducts = products.slice(0, visibleCount);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -85,7 +93,7 @@ export function ProductGrid({ products, currentParams, totalCount, categories }:
       {/* Header with count and sort */}
       <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-dark-600">
-          Menampilkan <span className="font-semibold text-dark">{totalCount}</span> produk
+          Menampilkan <span className="font-semibold text-dark">{visibleProducts.length}</span> dari <span className="font-semibold text-dark">{totalCount}</span> produk
         </p>
 
         {/* Sort Dropdown */}
@@ -127,7 +135,7 @@ export function ProductGrid({ products, currentParams, totalCount, categories }:
       {/* Products Grid */}
       {products.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {products.map((product) => (
+          {visibleProducts.map((product) => (
             <Link key={product.id} href={`/products/${product.slug}`}>
               <Card className="group h-full overflow-hidden rounded-xl border-dark-100 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-premium-lg">
                 {/* Image */}
@@ -187,6 +195,19 @@ export function ProductGrid({ products, currentParams, totalCount, categories }:
             </Link>
           ))}
         </div>
+        {visibleCount < products.length && (
+          <div className="mt-8 flex flex-col items-center gap-2">
+            <p className="text-xs text-dark-400">
+              {products.length - visibleCount} produk lainnya tersedia pada hasil ini
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => setVisibleCount((current) => Math.min(current + PRODUCT_REVEAL_STEP, products.length))}
+            >
+              Tampilkan produk lainnya
+            </Button>
+          </div>
+        )}
       ) : (
         /* Empty State */
         <div className="rounded-2xl border border-dark-100 bg-white py-16 text-center">
