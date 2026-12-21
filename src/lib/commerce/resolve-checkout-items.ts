@@ -205,6 +205,9 @@ async function resolveProductTierPrice(
     quantity >= tier.minQuantity && (tier.maxQuantity === null || tier.maxQuantity === undefined || quantity <= tier.maxQuantity),
   );
   if (normalized) return decimalToMinorUnits(normalized.unitPrice);
+  // Match the public product page: legacy metadata tiers are used only when
+  // the normalized pricing table has no active rows for this product.
+  if (normalizedTiers.length > 0) return decimalToMinorUnits(basePrice);
 
   const fallbackTiers = [...(metadata?.pricing?.wholesaleTiers ?? [])]
     .filter((tier) => Number.isInteger(tier.minQuantity) && tier.minQuantity > 0)
