@@ -24,16 +24,19 @@ import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { NotificationBell } from "@/components/account/notification-bell";
 
 const NAV_ITEMS = [
-  { href: "/account", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/account", label: "Ringkasan", icon: LayoutDashboard, exact: true },
   { href: "/account/orders", label: "Pesanan", icon: Package, exact: false },
   { href: "/account/favorites", label: "Favorit", icon: Heart, exact: false },
-  { href: "/account/addresses", label: "Alamat", icon: MapPin, exact: false },
-  { href: "/account/notifications", label: "Notifikasi", icon: Bell, exact: false },
   { href: "/account/messages", label: "Pesan", icon: MessageSquare, exact: false },
-  { href: "/account/finance", label: "Keuangan", icon: WalletCards, exact: false },
   { href: "/account/profile", label: "Profil", icon: UserCircle, exact: false },
-  { href: "/account/settings", label: "Pengaturan", icon: Settings, exact: false },
 ];
+
+const ACCOUNT_LINKS = [
+  { href: "/account/addresses", label: "Alamat", icon: MapPin },
+  { href: "/account/finance", label: "Keuangan", icon: WalletCards },
+  { href: "/account/settings", label: "Pengaturan", icon: Settings },
+];
+
 
 export default function AccountLayout({
   children,
@@ -44,6 +47,7 @@ export default function AccountLayout({
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
   const { toast } = useToast();
+  const isMoreActive = ACCOUNT_LINKS.some((item) => pathname === item.href || pathname.startsWith(item.href + "/"));
 
   React.useEffect(() => {
     if (!isLoading && !user) {
@@ -122,6 +126,31 @@ export default function AccountLayout({
                     </li>
                   );
                 })}
+                <li className="pt-2">
+                  <details open={isMoreActive} className="group rounded-xl">
+                    <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-4 py-2.5 text-sm font-semibold text-dark-500 transition-colors hover:bg-dark-50 dark:text-slate-400 dark:hover:bg-slate-900">
+                      <span>Pengaturan lainnya</span>
+                      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+                    </summary>
+                    <ul className="mt-1 space-y-1 border-l border-dark-100 pl-2 dark:border-slate-800">
+                      {ACCOUNT_LINKS.map((item) => {
+                        const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                        const Icon = item.icon;
+                        return (
+                          <li key={item.href}>
+                            <Link href={item.href} className={cn(
+                              "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                              active ? "bg-primary/10 text-primary" : "text-dark-500 hover:bg-dark-50 hover:text-dark dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
+                            )}>
+                              <Icon className="h-4 w-4" />
+                              {item.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                </li>
                 <li className="mt-2 border-t border-dark-100 pt-2 dark:border-slate-800">
                   <button
                     onClick={handleLogout}
@@ -159,6 +188,27 @@ export default function AccountLayout({
                   </Link>
                 );
               })}
+              <li className="list-none">
+                <details open={isMoreActive} className="relative">
+                  <summary className="flex shrink-0 cursor-pointer list-none items-center gap-2 whitespace-nowrap rounded-full bg-dark-100 px-4 py-2 text-sm font-medium text-dark-600 dark:bg-slate-900 dark:text-slate-300">
+                    Lainnya <ChevronRight className="h-4 w-4" />
+                  </summary>
+                  <div className="absolute right-0 top-full z-40 mt-2 w-48 overflow-hidden rounded-xl border border-dark-100 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                    {ACCOUNT_LINKS.map((item) => {
+                      const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                      const Icon = item.icon;
+                      return (
+                        <Link key={item.href} href={item.href} className={cn(
+                          "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium",
+                          active ? "bg-primary/10 text-primary" : "text-dark-600 hover:bg-dark-50 dark:text-slate-300 dark:hover:bg-slate-900"
+                        )}>
+                          <Icon className="h-4 w-4" /> {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </details>
+              </li>
               <button
                 onClick={handleLogout}
                 className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
