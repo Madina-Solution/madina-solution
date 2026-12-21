@@ -48,8 +48,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getAdminRoutePermission } from "@/lib/auth/admin-routes";
 import { NotificationBell } from "@/components/account/notification-bell";
 
-const DASHBOARD_ITEM = { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true };
-const CONTROL_CENTER_ITEM = { href: "/admin/control-center", label: "Control Center", icon: CircleGauge, exact: false };
+const DASHBOARD_ITEM = { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, exact: true };
+const CONTROL_CENTER_ITEM = { href: "/admin/control-center", label: "Pusat Kendali", icon: CircleGauge, exact: false };
 
 const NAV_GROUPS = [
   {
