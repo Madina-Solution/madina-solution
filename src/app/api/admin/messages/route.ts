@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { messages, users, orders, payments } from "@/db/schema";
-import { and, asc, desc, eq, ne, or } from "drizzle-orm";
+import { messages, users, orders, payments, auditLogs } from "@/db/schema";
+import { and, asc, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { notify } from "@/lib/notifications/service";
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
         })
         .from(messages)
         .leftJoin(orders, eq(messages.orderId, orders.id))
-        .where(or(eq(messages.senderId, customerId), eq(messages.receiverId, customerId)))
+        .where(and(or(eq(messages.senderId, customerId), eq(messages.receiverId, customerId)), isNull(messages.deletedAt)))
         .orderBy(asc(messages.createdAt));
 
       // Mark messages sent TO admin (from this customer) as read now that the thread is opened.
@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
       })
       .from(messages)
       .leftJoin(users, eq(messages.senderId, users.id))
+      .where(isNull(messages.deletedAt))
       .orderBy(desc(messages.createdAt));
 
     const customerIds = new Set<string>();
@@ -126,10 +127,11 @@ export async function DELETE(request: NextRequest) {
     if (!customer || customer.role !== "customer") {
       return NextResponse.json({ success: false, error: { code: "CUSTOMER_INVALID", message: "Akun tujuan bukan pelanggan" } }, { status: 404 });
     }
-    await db.delete(messages).where(or(eq(messages.senderId, customerId), eq(messages.receiverId, customerId)));
-    return NextResponse.json({ success: true });
+    const archived = await db.update(messages).set({ deletedAt: new Date() }).where(and(or(eq(messages.senderId, customerId), eq(messages.receiverId, customerId)), isNull(messages.deletedAt))).returning({ id: messages.id });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "MESSAGE_THREAD_ARCHIVED", resource: "messages", resourceId: customerId, metadata: { archivedCount: archived.length } });
+    return NextResponse.json({ success: true, archivedCount: archived.length });
   } catch {
-    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menghapus percakapan" } }, { status: 500 });
+    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal mengarsipkan percakapan" } }, { status: 500 });
   }
 }
 
