@@ -3,6 +3,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const hasDeleteHandler = (source) => /export\s+async\s+function\s+DELETE\b/.test(source);
 const checks = [];
 const assert = (label, condition) => checks.push([label, Boolean(condition)]);
 
@@ -35,26 +36,85 @@ assert(
   }),
 );
 assert(
-  "Normal message queries exclude archived records",
+  "Normal message queries and unread badge exclude archived records",
   read("src/app/api/account/messages/route.ts").includes("isNull(messages.deletedAt)") &&
   read("src/app/api/admin/messages/route.ts").includes("isNull(messages.deletedAt)") &&
   read("src/app/(admin)/admin/layout.tsx").includes("isNull(messages.deletedAt)"),
 );
 assert(
-  "Message archive schema is present in Drizzle and additive schema sync",
+  "Message archive schema and additive sync/index are declared",
   read("src/db/schema.ts").includes('deletedAt: timestamp("deleted_at")') &&
   read("scripts/ensure-db-schema.mjs").includes('table: "messages", column: "deleted_at"') &&
+  read("scripts/ensure-db-schema.mjs").includes("messages_deleted_at_idx") &&
   read("scripts/validate-db-schema.mjs").includes('["messages", "deleted_at"]'),
 );
+
+// Archive/restore controls must be reachable from the admin editing workflow.
 assert(
-  "Finance and order records do not expose admin hard-delete handlers",
-  !/export\s+async\s+function\s+DELETE\\b/.test(read("src/app/api/admin/finance/[id]/route.ts")) &&
-  !/export\s+async\s+function\s+DELETE\\b/.test(read("src/app/api/admin/users/[id]/route.ts")) &&
-  !/db\.delete\(orders\)/.test(read("src/app/api/admin/orders/[id]/status/route.ts")),
+  "FAQs can be reactivated from the existing edit form",
+  read("src/app/api/admin/faqs/[id]/route.ts").includes("isActive: z.boolean().optional()") &&
+  read("src/app/(admin)/admin/faqs/page.tsx").includes("isActive: faq.isActive") &&
+  read("src/app/(admin)/admin/faqs/page.tsx").includes("checked={form.isActive}") &&
+  read("src/app/(admin)/admin/faqs/page.tsx").includes("Diarsipkan"),
 );
 assert(
-  "Admin UI describes content and method deletion as archive/deactivation",
+  "Testimonials can be reactivated from the existing edit form",
+  read("src/app/api/admin/testimonials/[id]/route.ts").includes("isActive: z.boolean().optional()") &&
+  read("src/app/(admin)/admin/testimonials/page.tsx").includes("isActive: t.isActive") &&
+  read("src/app/(admin)/admin/testimonials/page.tsx").includes("checked={form.isActive}") &&
+  read("src/app/(admin)/admin/testimonials/page.tsx").includes("Diarsipkan"),
+);
+assert(
+  "Review moderation supports re-approval after unpublishing",
+  read("src/app/api/admin/reviews/[id]/route.ts").includes("isApproved") &&
+  read("src/app/(admin)/admin/reviews/page.tsx").includes("handleModerate(r.id, true)"),
+);
+assert(
+  "Catalog, navigation and checkout methods expose activation controls",
+  read("src/app/(admin)/admin/products/page.tsx").includes("handleToggle(p.id,\"isActive\"") &&
+  read("src/app/(admin)/admin/services/page.tsx").includes("handleToggle(s.id,\"isActive\"") &&
+  read("src/app/(admin)/admin/categories/page.tsx").includes("handleToggleActive(cat.id, cat.isActive)") &&
+  read("src/app/(admin)/admin/navigation/page.tsx").includes("handleToggleActive(item)") &&
+  read("src/app/(admin)/admin/payment-methods/page.tsx").includes("form.isActive") &&
+  read("src/app/(admin)/admin/shipping-methods/page.tsx").includes("form.isActive"),
+);
+assert(
+  "User deactivation is reversible through isActive, not hard delete",
+  read("src/app/api/admin/users/[id]/route.ts").includes("typeof body.isActive === \"boolean\"") &&
+  !hasDeleteHandler(read("src/app/api/admin/users/[id]/route.ts")),
+);
+
+// Monetary history is voided/reversed, not erased. Automatic payment ledger entries
+// are blocked from manual void so that payment correction follows the payment flow.
+const finance = read("src/app/api/admin/finance/[id]/route.ts");
+assert(
+  "Finance transaction correction uses reasoned void and audit trail",
+  finance.includes('z.literal("void")') &&
+  finance.includes("FINANCE_TRANSACTION_VOIDED") &&
+  finance.includes("SYSTEM_LEDGER") &&
+  !hasDeleteHandler(finance),
+);
+assert(
+  "Order updates use validated state transitions and append status history",
+  read("src/app/api/admin/orders/[id]/status/route.ts").includes("isValidTransition") &&
+  read("src/app/api/admin/orders/[id]/status/route.ts").includes("orderStatusHistory") &&
+  !hasDeleteHandler(read("src/app/api/admin/orders/[id]/status/route.ts")),
+);
+
+// Media is intentionally a different lifecycle: the API deletes the binary
+// from its storage provider before retaining a tombstone row. It is irreversible
+// without an external storage backup, so the UI must say so explicitly.
+assert(
+  "Media removal explicitly deletes storage and warns that it cannot be undone",
+  read("src/app/api/admin/media/[id]/route.ts").includes("storage.delete(item.storageKey)") &&
+  read("src/app/api/admin/media/[id]/route.ts").includes("deletedAt: new Date()") &&
+  read("src/app/(admin)/admin/media/page.tsx").includes("Tindakan ini tidak dapat dibatalkan."),
+);
+assert(
+  "Admin UI labels content and checkout actions as archive/deactivation",
   read("src/app/(admin)/admin/articles/page.tsx").includes("Artikel diarsipkan") &&
+  read("src/app/(admin)/admin/faqs/page.tsx").includes("FAQ dinonaktifkan") &&
+  read("src/app/(admin)/admin/testimonials/page.tsx").includes("Testimoni dinonaktifkan") &&
   read("src/app/(admin)/admin/payment-methods/page.tsx").includes("Metode pembayaran dinonaktifkan") &&
   read("src/app/(admin)/admin/shipping-methods/page.tsx").includes("Metode pengiriman dinonaktifkan") &&
   read("src/app/(admin)/admin/messages/page.tsx").includes("Percakapan diarsipkan"),
