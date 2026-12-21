@@ -53,55 +53,53 @@ const CONTROL_CENTER_ITEM = { href: "/admin/control-center", label: "Control Cen
 
 const NAV_GROUPS = [
   {
-    label: "Commerce",
+    label: "Penjualan",
     items: [
       { href: "/admin/orders", label: "Pesanan", icon: ShoppingCart, exact: false },
-      { href: "/admin/finance", label: "Keuangan", icon: WalletCards, exact: false },
-      { href: "/admin/products", label: "Produk", icon: Package, exact: false },
-      { href: "/admin/categories", label: "Kategori", icon: FolderTree, exact: false },
+      { href: "/admin/customers", label: "Pelanggan", icon: Users, exact: false },
+      { href: "/admin/messages", label: "Pesan", icon: MessageSquare, exact: false },
+      { href: "/admin/reviews", label: "Ulasan", icon: Star, exact: false },
       { href: "/admin/coupons", label: "Kupon", icon: Ticket, exact: false },
-      { href: "/admin/payment-methods", label: "Metode Pembayaran", icon: Landmark, exact: false },
-      { href: "/admin/shipping-methods", label: "Metode Pengiriman", icon: Truck, exact: false },
+      { href: "/admin/shipping-methods", label: "Pengiriman", icon: Truck, exact: false },
     ],
   },
   {
-    label: "Operasional",
+    label: "Katalog & Konten",
+    items: [
+      { href: "/admin/products", label: "Produk", icon: Package, exact: false },
+      { href: "/admin/categories", label: "Kategori", icon: FolderTree, exact: false },
+      { href: "/admin/services", label: "Layanan", icon: Briefcase, exact: false },
+      { href: "/admin/portfolio", label: "Portofolio", icon: Image, exact: false },
+      { href: "/admin/articles", label: "Artikel", icon: FileText, exact: false },
+      { href: "/admin/testimonials", label: "Testimoni", icon: Quote, exact: false },
+      { href: "/admin/faqs", label: "FAQ", icon: HelpCircle, exact: false },
+      { href: "/admin/navigation", label: "Navigasi Website", icon: LayoutGrid, exact: false },
+      { href: "/admin/media", label: "Media", icon: Image, exact: false },
+    ],
+  },
+  {
+    label: "Studio & Produksi",
     items: [
       { href: "/admin/design", label: "Desain", icon: Palette, exact: false },
       { href: "/admin/production", label: "Produksi", icon: Settings, exact: false },
     ],
   },
   {
-    label: "Pelanggan",
+    label: "Keuangan",
     items: [
-      { href: "/admin/customers", label: "Pelanggan", icon: Users, exact: false },
-      { href: "/admin/reviews", label: "Ulasan", icon: Star, exact: false },
-      { href: "/admin/messages", label: "Pesan", icon: MessageSquare, exact: false },
+      { href: "/admin/finance", label: "Keuangan", icon: WalletCards, exact: false },
+      { href: "/admin/payment-methods", label: "Metode Pembayaran", icon: Landmark, exact: false },
     ],
   },
   {
-    label: "Konten",
+    label: "Sistem & Pengaturan",
     items: [
-      { href: "/admin/services", label: "Layanan", icon: Briefcase, exact: false },
-      { href: "/admin/portfolio", label: "Portfolio", icon: Image, exact: false },
-      { href: "/admin/articles", label: "Artikel", icon: FileText, exact: false },
-      { href: "/admin/testimonials", label: "Testimoni", icon: Quote, exact: false },
-      { href: "/admin/faqs", label: "FAQ", icon: HelpCircle, exact: false },
-      { href: "/admin/navigation", label: "Mega Menu", icon: LayoutGrid, exact: false },
-    ],
-  },
-  {
-    label: "Sistem",
-    items: [
-      { href: "/admin/users", label: "Users & Roles", icon: Users, exact: false },
-      { href: "/admin/media", label: "Media", icon: Image, exact: false },
+      { href: "/admin/users", label: "Pengguna & Hak Akses", icon: Users, exact: false },
       { href: "/admin/settings", label: "Pengaturan", icon: Settings, exact: false },
-      { href: "/admin/audit-logs", label: "Audit Log", icon: Shield, exact: false },
+      { href: "/admin/audit-logs", label: "Riwayat Aktivitas", icon: Shield, exact: false },
     ],
   },
 ];
-
-const ADMIN_ROLES = ["super_admin", "admin", "manager", "staff", "designer", "production"];
 
 type ThemeMode = "light" | "dark";
 
@@ -126,7 +124,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
   const searchRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
-    if (!isLoading && (!user || !ADMIN_ROLES.includes(user.role))) router.push("/login");
+    if (!isLoading && (!user || !hasPermission(user.role, "admin.access"))) router.push("/login");
   }, [isLoading, user, router]);
 
   React.useEffect(() => {
@@ -171,7 +169,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
     return <div className="flex min-h-screen items-center justify-center bg-dark-50"><Skeleton className="h-12 w-48" /></div>;
   }
 
-  if (!user || !ADMIN_ROLES.includes(user.role)) return null;
+  if (!user || !hasPermission(user.role, "admin.access")) return null;
 
   const canSee = (href: string) => hasPermission(user.role, getAdminRoutePermission(href));
   const canAccessCurrentRoute = hasPermission(user.role, getAdminRoutePermission(pathname));
