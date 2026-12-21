@@ -19,11 +19,12 @@ assert('Admin layout requires explicit admin.access', adminLayout.includes('hasA
 assert('Admin shell uses the centralized admin.access permission instead of a duplicate role allow-list', !adminShell.includes('ADMIN_ROLES') && adminShell.includes('hasPermission(user.role, "admin.access")'));
 assert('Admin navigation uses concise Indonesian workspaces', ['Penjualan', 'Katalog & Konten', 'Studio & Produksi', 'Keuangan', 'Sistem & Pengaturan'].every((label) => adminShell.includes(`label: "${label}"`)));
 const accountLayout = read("src/app/(public)/account/layout.tsx");
+const accountShell = read("src/app/(public)/account/account-shell.tsx");
 assert("Customer account routes require a server-side customer session before rendering", accountLayout.includes("getSession()") && accountLayout.includes("redirect(\"/login\")") && accountLayout.includes('session.role !== "customer"') && accountLayout.includes('redirect("/admin")') && !accountLayout.startsWith('"use client"'));
 assert("Account navigation remains in a dedicated client shell after server gating", read("src/app/(public)/account/account-shell.tsx").startsWith('"use client"') && read("src/app/(public)/account/account-shell.tsx").includes("Pengaturan lainnya"));
-assert("Customer workspace has five primary destinations", ["Ringkasan", "Pesanan", "Favorit", "Pesan", "Profil"].every((label) => accountLayout.includes(`label: "${label}"`)));
-assert("Secondary account destinations are grouped behind Lainnya", accountLayout.includes("Pengaturan lainnya") && ["Alamat", "Keuangan", "Pengaturan"].every((label) => accountLayout.includes(`label: "${label}"`)));
-assert("Notifications remain reachable from the account header", accountLayout.includes("<NotificationBell className=\"shrink-0\" />"));
+assert("Customer workspace has five primary destinations", ["Ringkasan", "Pesanan", "Favorit", "Pesan", "Profil"].every((label) => accountShell.includes(`label: "${label}"`)));
+assert("Secondary account destinations are grouped behind Lainnya", accountShell.includes("Pengaturan lainnya") && ["Alamat", "Keuangan", "Pengaturan"].every((label) => accountShell.includes(`label: "${label}"`)));
+assert("Notifications remain reachable from the account header", accountShell.includes("<NotificationBell className=\"shrink-0\" />"));
 
 const servicesPage = read("src/app/(public)/services/page.tsx");
 assert("Services landing page keeps four featured offers, non-duplicated remaining services, and compact browse-by-need groups", servicesPage.includes("serviceList.slice(0, 4)") && servicesPage.includes("serviceList.slice(4).filter") && servicesPage.includes("groupedServiceSlugs") && servicesPage.includes("Layanan lainnya") && servicesPage.includes("<details className=\"group mt-3") && servicesPage.includes("Lihat {group.items.length} pilihan"));
