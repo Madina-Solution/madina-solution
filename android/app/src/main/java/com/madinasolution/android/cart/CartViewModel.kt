@@ -1,0 +1,201 @@
+package com.madinasolution.android.cart
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.madinasolution.core.network.CheckoutOptionsResponse
+import com.madinasolution.core.network.CheckoutQuoteResponse
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class CartUiState(
+    val items: List<CartItemDraft> = emptyList(),
+    val checkoutOptions: CheckoutOptionsResponse? = null,
+    val deliveryMethod: String = "pickup",
+    val shippingMethodId: String? = null,
+    val couponInput: String = "",
+    val appliedCouponCode: String? = null,
+    val quote: CheckoutQuoteResponse? = null,
+    val isLoading: Boolean = true,
+    val isQuoting: Boolean = false,
+    val error: String? = null,
+    val optionsError: String? = null,
+)
+
+@HiltViewModel
+class CartViewModel @Inject constructor(
+    private val repository: CartRepository,
+) : ViewModel() {
+    private val _state = MutableStateFlow(CartUiState())
+    val state = _state.asStateFlow()
+    private var quoteJob: Job? = null
+
+    init {
+        restoreAndLoadOptions()
+    }
+
+    private fun restoreAndLoadOptions() {
+        viewModelScope.launch {
+            val restored = try {
+                repository.loadCart()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _state.value = _state.value.copy(items = restored, isLoading = false)
+            runCatching { repository.loadCheckoutOptions() }
+                .onSuccess { options ->
+                    val selected = _state.value
+                    _state.value = selected.copy(
+                        checkoutOptions = options,
+                        shippingMethodId = selected.shippingMethodId
+                            ?: options.shippingMethods.firstOrNull()?.id,
+                        optionsError = null,
+                    )
+                    refreshQuote()
+                }
+                .onFailure { error ->
+                    _state.value = _state.value.copy(
+                        optionsError = error.message ?: "Opsi checkout belum dapat dimuat.",
+                    )
+                }
+        }
+    }
+
+    fun addItem(item: CartItemDraft) {
+        val current = _state.value.items
+        if (current.size >= MAX_CART_LINES) {
+            _state.value = _state.value.copy(error = "Keranjang dibatasi maksimal $MAX_CART_LINES item.")
+            return
+        }
+        val updated = current + item.copy(lineId = item.lineId.ifBlank { UUID.randomUUID().toString() })
+        updateItems(updated)
+    }
+
+    fun updateQuantity(lineId: String, quantity: Int) {
+        val item = _state.value.items.firstOrNull { it.lineId == lineId } ?: return
+        if (quantity < item.minOrder || quantity > MAX_QUANTITY) return
+        updateItems(_state.value.items.map { if (it.lineId == lineId) it.copy(quantity = quantity) else it })
+    }
+
+    fun removeItem(lineId: String) {
+        updateItems(_state.value.items.filterNot { it.lineId == lineId })
+    }
+
+    fun clearCart() {
+        updateItems(emptyList())
+    }
+
+    fun setDeliveryMethod(value: String) {
+        if (value != "pickup" && value != "delivery") return
+        _state.value = _state.value.copy(
+            deliveryMethod = value,
+            error = null,
+        )
+        refreshQuote()
+    }
+
+    fun setShippingMethod(id: String) {
+        if (_state.value.checkoutOptions?.shippingMethods?.none { it.id == id } != false) return
+        _state.value = _state.value.copy(shippingMethodId = id, error = null)
+        refreshQuote()
+    }
+
+    fun updateCouponInput(value: String) {
+        _state.value = _state.value.copy(couponInput = value.take(50))
+    }
+
+    fun applyCoupon() {
+        val code = _state.value.couponInput.trim().uppercase()
+        _state.value = _state.value.copy(appliedCouponCode = code.ifBlank { null }, error = null)
+        refreshQuote()
+    }
+
+    fun removeCoupon() {
+        _state.value = _state.value.copy(appliedCouponCode = null, couponInput = "", error = null)
+        refreshQuote()
+    }
+
+    fun retryOptions() {
+        viewModelScope.launch {
+            runCatching { repository.loadCheckoutOptions() }
+                .onSuccess { options ->
+                    _state.value = _state.value.copy(
+                        checkoutOptions = options,
+                        shippingMethodId = _state.value.shippingMethodId ?: options.shippingMethods.firstOrNull()?.id,
+                        optionsError = null,
+                    )
+                    refreshQuote()
+                }
+                .onFailure { error ->
+                    _state.value = _state.value.copy(optionsError = error.message ?: "Opsi checkout belum dapat dimuat.")
+                }
+        }
+    }
+
+    private fun updateItems(items: List<CartItemDraft>) {
+        _state.value = _state.value.copy(items = items, error = null)
+        viewModelScope.launch { runCatching { repository.saveCart(items) } }
+        refreshQuote()
+    }
+
+    private fun refreshQuote() {
+        quoteJob?.cancel()
+        val snapshot = _state.value
+        if (snapshot.items.isEmpty()) {
+            _state.value = snapshot.copy(quote = null, isQuoting = false, error = null)
+            return
+        }
+        if (snapshot.deliveryMethod == "delivery" && snapshot.shippingMethodId == null) {
+            _state.value = snapshot.copy(
+                quote = null,
+                isQuoting = false,
+                error = "Pilih metode pengiriman terlebih dahulu.",
+            )
+            return
+        }
+
+        quoteJob = viewModelScope.launch {
+            delay(250)
+            _state.value = _state.value.copy(isQuoting = true, error = null)
+            try {
+                val quote = repository.quote(
+                    items = snapshot.items,
+                    deliveryMethod = snapshot.deliveryMethod,
+                    shippingMethodId = if (snapshot.deliveryMethod == "delivery") snapshot.shippingMethodId else null,
+                    couponCode = snapshot.appliedCouponCode,
+                )
+                // Do not overwrite a more recent cart edit with an older response.
+                if (_state.value.items == snapshot.items &&
+                    _state.value.deliveryMethod == snapshot.deliveryMethod &&
+                    _state.value.shippingMethodId == snapshot.shippingMethodId &&
+                    _state.value.appliedCouponCode == snapshot.appliedCouponCode
+                ) {
+                    _state.value = _state.value.copy(quote = quote, isQuoting = false, error = null)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (_state.value.items == snapshot.items) {
+                    _state.value = _state.value.copy(
+                        quote = null,
+                        isQuoting = false,
+                        error = error.message ?: "Harga belum dapat dihitung.",
+                    )
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_CART_LINES = 50
+        const val MAX_QUANTITY = 1_000_000
+    }
+}
