@@ -69,6 +69,7 @@ class OrderRequestError extends Error {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
+  let idempotency: ReturnType<typeof createIdempotencyHashes> | null = null;
   try {
     const body = await request.json();
 
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const idempotency = createIdempotencyHashes(idempotencyKey, data, session?.userId || null);
+    idempotency = createIdempotencyHashes(idempotencyKey, data, session?.userId || null);
     const [previousOrder] = await db.select({
       scopeHash: orders.idempotencyScopeHash,
       requestHash: orders.idempotencyRequestHash,
@@ -416,26 +417,28 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    if (isPostgresUniqueViolation(error)) {
+    if (isPostgresUniqueViolation(error) && idempotency) {
       // A concurrent request with the same key may have committed while this
-      // transaction was waiting on the unique index.
+      // transaction was waiting on the unique index. Re-read after rollback.
       const [existingOrder] = await db.select({
         scopeHash: orders.idempotencyScopeHash,
         requestHash: orders.idempotencyRequestHash,
         response: orders.idempotencyResponse,
-      }).from(orders).where(eq(orders.idempotencyKeyHash, createHash("sha256")
-        .update(request.headers.get("Idempotency-Key")?.trim() || "")
-        .digest("hex"))).limit(1);
+      }).from(orders).where(eq(orders.idempotencyKeyHash, idempotency.keyHash)).limit(1);
 
       if (existingOrder) {
-        if (existingOrder.scopeHash !== idempotencyScopeHashFallback(request) ||
-            existingOrder.requestHash !== requestHashFallback(request)) {
+        if (existingOrder.scopeHash !== idempotency.scopeHash ||
+            existingOrder.requestHash !== idempotency.requestHash) {
           return NextResponse.json(
             { success: false, error: { code: "IDEMPOTENCY_KEY_REUSED", message: "Kunci permintaan sudah digunakan dengan data checkout berbeda." } },
             { status: 409 },
           );
         }
         if (existingOrder.response) return NextResponse.json(existingOrder.response);
+        return NextResponse.json(
+          { success: false, error: { code: "IDEMPOTENCY_RESULT_UNAVAILABLE", message: "Hasil pesanan belum tersedia. Gunakan kunci yang sama untuk mencoba kembali." } },
+          { status: 409 },
+        );
       }
     }
     if (error instanceof OrderRequestError) {
