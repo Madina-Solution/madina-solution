@@ -317,3 +317,17 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - Client-side navigation/auth state remains in the extracted account-shell.tsx, preserving the compact five-destination navigation, grouped secondary settings and notification bell.
 - A UI contract asserts that the account route layout is not a client component and requires the server-side customer role check.
 - This closes the earlier gap where the account page's first response could return an unauthenticated app shell before client redirect. Account APIs already require a session and scope records to session.userId.
+
+
+## 15. Revalidation update — 2026-12-21
+
+This section supersedes earlier baseline statements where newer platform evidence is available.
+
+- Neon staging child branch `staging-rebuild-2026-12` exists and is READY with 51 public tables. It is not protected because the current Neon plan does not include protected branches.
+- The staging branch is only partially sanitized. Aggregate inspection found 3 address rows, 19 orders with guest contact fields populated, and 35 media records whose URL/storage key are not the placeholder. Zero password hashes, external identity rows, reset tokens, active payment methods and active newsletter subscribers were found. Treat remaining contact/address/media fields as potentially sensitive until masked and rechecked.
+- The `madina_staging_app` role has SELECT/INSERT/UPDATE/DELETE privileges on core tables; it is not appropriate as a general CI read-only credential.
+- No masking write was run in this revalidation. Only aggregate read-only queries were used. Do not connect broad Preview/Development access to this database until masking is complete.
+- Repository visibility is public. A successful workflow secret scan of current files is not a substitute for a history-aware secret review.
+- Current PR #5 head is `0441b1dfbfd6b88ed8c317ca02f6fa49e03f7b24`. Web CI, Android CI and Android/repository security checks passed for this head.
+- Current Android implementation is a public catalogue MVP, not a full commerce/account application. Authentication, checkout, payment, order tracking, notification and account workflows remain future work.
+- The admin overview no longer displays a gross-order-value revenue KPI. It is focused on four actionable operational queues, an order pipeline and six recent orders.
