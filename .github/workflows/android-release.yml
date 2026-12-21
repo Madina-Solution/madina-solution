@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Tag or commit to build (must be an approved release ref)
+        description: Semantic version tag (vMAJOR.MINOR.PATCH) whose commit is already merged into main
         required: true
         type: string
 
