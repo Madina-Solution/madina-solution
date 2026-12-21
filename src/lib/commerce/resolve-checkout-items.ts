@@ -117,7 +117,10 @@ function validateAndPriceOptions(
     const value = selectedOptions[option.key];
     const hasValue = value !== undefined && value.trim() !== "";
 
-    if (option.required && !hasValue) {
+    const requiredValueMissing = option.type === "checkbox"
+      ? value !== "true"
+      : !hasValue;
+    if (option.required && requiredValueMissing) {
       throw new CheckoutResolutionError("OPTION_REQUIRED", 400, `${entityName}: ${option.name} wajib diisi.`);
     }
     if (!hasValue) continue;
