@@ -43,7 +43,7 @@ export default function AdminTestimonialsPage() {
     } catch { toast({ type: "error", title: "Terjadi kesalahan" }); } finally { setIsSaving(false); }
   };
 
-  const handleDelete = async () => { if (!deleteTarget) return; setIsDeleting(true); try { const r = await fetch(`/api/admin/testimonials/${deleteTarget.id}`, { method: "DELETE" }); if ((await r.json()).success) { toast({ type: "success", title: "Testimoni dihapus" }); fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); } };
+  const handleDelete = async () => { if (!deleteTarget) return; setIsDeleting(true); try { const r = await fetch(`/api/admin/testimonials/${deleteTarget.id}`, { method: "DELETE" }); if ((await r.json()).success) { toast({ type: "success", title: "Testimoni dinonaktifkan" }); fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); } };
   const startEdit = (t: Testimonial) => { setForm({ avatar: t.avatar || "", name: t.name, role: t.role || "", company: t.company || "", content: t.content, rating: t.rating || 5, isFeatured: !!t.isFeatured }); setEditId(t.id); setShowForm(true); };
 
   return (
@@ -89,7 +89,7 @@ export default function AdminTestimonialsPage() {
           ))}</div>
         ) : <div className="flex flex-col items-center justify-center py-16"><Quote className="h-10 w-10 text-dark-300" /><p className="mt-4 font-semibold text-dark">Belum ada testimoni</p></div>}
       </div>
-      <ConfirmDialog open={!!deleteTarget} title={`Hapus testimoni dari "${deleteTarget?.name}"?`} confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title={`Nonaktifkan testimoni dari "${deleteTarget?.name}"?`} confirmLabel="Nonaktifkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }
