@@ -212,3 +212,36 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - Client-side navigation/auth state remains in the extracted account-shell.tsx, preserving the compact five-destination navigation, grouped secondary settings and notification bell.
 - A UI contract asserts that the account route layout is not a client component and requires the server-side customer role check.
 - This closes the earlier gap where the account page's first response could return an unauthenticated app shell before client redirect. Account APIs already require a session and scope records to session.userId.
+
+
+## 9. Revalidation update — 2026-12-21
+
+This section supersedes earlier Phase 0 statements where the connected services now show newer facts.
+
+### Neon staging branch
+
+- Neon branch `staging-rebuild-2026-12` (`br-calm-firefly-az20ekss`) exists, is READY, and is a child of the production branch. The `Madina Solution` database contains 51 public tables.
+- The branch is **not protected**. Attempting to enable Neon branch protection returned a plan-entitlement error. Do not describe this control as enabled.
+- Read-only inspection confirms the branch is not fully sanitized. It still contains 3 address rows, 19 orders with guest contact fields populated, and 35 media rows whose URL/storage key are not the staging placeholder. This does not prove each value is a real person's data, but it is sufficient to block broad preview access until reviewed and masked.
+- Checks also confirm zero non-null password hashes, zero external auth identity rows, zero password reset tokens, zero active payment methods and zero active newsletter subscribers.
+- The `madina_staging_app` role exists but has SELECT, INSERT, UPDATE and DELETE on core tables such as users and orders. It is an application write role, not a read-only CI role. Do not give it to untrusted PR jobs or broad collaborators.
+- No staging writes or masking operations were performed during this revalidation. The branch was inspected with aggregate/read-only queries only.
+- Before connecting Vercel Preview or CI to this branch for authenticated tests, complete a reviewed staging-only masking operation for address/contact/order/media PII, verify media storage references, rotate any inherited provider credentials, and then re-run aggregate checks. Do not restore the parent snapshot.
+- Neon branch protection is unavailable on the current plan. Compensating controls must include restricted Neon project membership, restricted Vercel environment access, no production credentials in preview, and short-lived least-privilege credentials.
+
+### GitHub and CI
+
+- Repository visibility is currently **public**. This is a repository-level exposure decision; the connected checks do not establish that the entire commit history is free of credentials. Run a history-aware secret scan and review environment examples before publishing additional sensitive implementation details. Do not commit secrets.
+- Pull request #5 remains open and draft. Current head commit: `0441b1dfbfd6b88ed8c317ca02f6fa49e03f7b24`.
+- For that commit, Web CI passed, Android CI passed, and the Android/repository security workflow passed. CodeQL Android analysis completed successfully.
+- Passing CI validates compilation/static contracts/build, not end-to-end behavior, payment provider behavior, production safety, or Play Store readiness.
+
+### Dashboard and Android scope
+
+- The current admin dashboard is now operational-queue-first: four action queues, an order pipeline, quick actions and six recent orders. The earlier revenue-card finding is historical and has been addressed by removing the unverified revenue headline; it must not be reported as a current visible defect.
+- The current native Android application is a Kotlin/Jetpack Compose catalogue MVP with search, product/service filters, item detail sheet, progressive catalogue loading and WhatsApp support entry. It is not yet a complete authenticated commerce app: customer login, cart/checkout, order tracking, payment, notifications and account management still need implementation and API contract tests.
+- Android CI success means the current Android source builds/tests/lints. It does not mean the app is complete or ready for Play Store release.
+
+### Release decision
+
+Keep PR #5 in draft. Do not merge, promote production, or open broad preview access until staging data sanitization is completed and verified, repository secret-history review is complete, and authenticated browser tests pass.
