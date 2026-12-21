@@ -7,6 +7,8 @@
 **Primary database:** Neon project `broad-pine-28910752`, database/branch production only observed  
 **Rule:** This document is an execution plan, not a claim that the full rebuild is complete.
 
+> **Current-state precedence — 2026-12-21:** The latest aggregate revalidation in §15 supersedes earlier statements in this document about staging anonymization, staging role scope, and Preview/Development database wiring. The staging branch is only partially sanitized: 3 address rows, 19 orders with guest contact fields, and 35 media rows remain potentially sensitive. No masking write was performed during the latest revalidation. Treat older completion statements in §8.1, §12, and related follow-up sections as historical notes, not current release evidence. Do not connect broad Preview/Development or pull-request CI access to staging until masking is explicitly approved, completed, and re-verified.
+
 ## 1. Verified baseline (2026-12-21)
 
 - Repository default branch is `main`; current audited commit was `88b012916aad3226b6e0e5581902c403ab77dd07`.
