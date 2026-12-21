@@ -1,0 +1,43 @@
+name: Staging database schema audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_only:
+        description: Confirm the configured URL points to an isolated staging database, never production
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-db-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-schema:
+    name: Read-only schema contract
+    if: inputs.confirm_staging_only && github.ref == 'refs/heads/arena/9aeaa959-madina-solution'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging-db-audit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate required schema using staging-only connection
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "STAGING_DATABASE_URL is missing from the protected staging-db-audit environment"; exit 1; }
+          npm run validate:db-schema
