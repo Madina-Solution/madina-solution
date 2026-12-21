@@ -25,6 +25,7 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Order creation | `POST /api/orders` | Server reads product/service, options, payment and shipping method, then calculates totals and creates the order | Backend exists; needs idempotency and coupon-integrity fixes |
 | Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; cookie auth required |
 | Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; account upload required |
+| Public checkout options | `GET /api/v1/checkout/options` | Read-only list of active payment and shipping methods; rate limited; shipping costs are decimal strings | Added on this branch; needs current-head CI and deployed smoke verification |
 | Public navigation | `GET /api/navigation` | Public navigation data | Optional for Android; native app may use a smaller native navigation model |
 
 ## 2. Verified integration blockers
@@ -60,22 +61,20 @@ Until that work lands, Android should not display a GitHub sign-in option that c
 
 ### C. Checkout discovery endpoints are missing
 
-The only payment-method and shipping-method list routes found in the current API tree are admin routes:
+The admin list routes remain restricted:
 - `GET /api/admin/payment-methods` requires `settings.read`.
 - `GET /api/admin/shipping-methods` requires `settings.read`.
 
-There is no public customer endpoint in the current API tree for listing active payment methods or delivery methods. The order-creation handler requires `paymentMethodId` and, for delivery, `shippingMethodId`.
-
-**Required backend addition:** a read-only public endpoint such as `GET /api/v1/checkout/options` that returns only active, customer-safe payment and shipping options. Bank account name/number/instructions may be returned only where intentionally configured as public customer payment instructions. Never expose admin-only settings, provider secrets, disabled methods or internal reconciliation fields.
+A separate public `GET /api/v1/checkout/options` endpoint has now been added on this branch. It returns only active payment/shipping methods, whitelists customer-facing fields, applies a rate limit and serializes shipping cost as a decimal string. The endpoint still requires current-head CI and a deployed smoke test before native checkout can rely on it. Bank account name/number/instructions are returned only because these fields are configured as customer-facing transfer instructions. Provider secrets, disabled methods and internal reconciliation fields are not selected.
 
 ### D. Cart and coupon contracts need correction
 
-- `POST /api/cart/validate` currently accepts product IDs only. It does not accept service IDs, although `POST /api/orders` supports both products and services.
-- `POST /api/cart/coupon` receives a client-supplied subtotal. Its response must be treated as a UI estimate, never as an authoritative discount.
-- The order handler independently calculates price and discount, which is the right trust boundary, but the current coupon path checks only that the coupon is active before applying it. It does not consistently enforce expiry, minimum purchase and usage limit at order creation.
-- Coupon usage is incremented before the order transaction. A failed order transaction may consume a coupon use without creating the order; concurrent checkouts can also race on usage limits.
+- `POST /api/cart/validate` still accepts product IDs only. It does not accept service IDs, although `POST /api/orders` supports both products and services.
+- `POST /api/cart/coupon` receives a client-supplied subtotal. Its response is a UI estimate, never an authoritative discount.
+- The order handler now independently enforces coupon active state, start/end dates, minimum purchase and usage limit. It locks the coupon row and increments usage inside the same transaction as order creation, so an order rollback also rolls back coupon consumption.
+- Static commerce contracts were extended to guard the transaction lock, server-side validity checks and public checkout options.
 
-**Required before production checkout:** one shared server-side cart/quote calculator for product and service items; authoritative coupon rules; and an atomic coupon usage reservation/update inside the same transaction as order creation.
+**Still required before production checkout:** a shared server-side cart/quote calculator that supports both products and services, and order idempotency for safe mobile retries.
 
 ### E. Order creation needs idempotency
 
@@ -96,7 +95,7 @@ Before mobile cart implementation, define a single contract:
 
 1. **Session contract:** decide cookie-jar transition vs mobile access/refresh tokens; implement the server contract and Android secure storage; verify relaunch, expiry and logout.
 2. **Identity provider alignment:** implement Google + GitHub consistently for web and Android with server-verified provider identity.
-3. **Public checkout options:** expose active customer-safe payment/shipping methods and a stable API schema.
+3. **Public checkout options:** verify the new active-method endpoint through CI and deployed smoke tests; keep its response schema versioned.
 4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
 5. **Order idempotency:** make order creation safe under retry and concurrent requests.
 6. **Android account:** profile, addresses, order list and order detail.
