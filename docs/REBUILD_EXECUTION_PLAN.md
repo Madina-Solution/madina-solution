@@ -204,3 +204,11 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - Primary sidebar now contains only `Ringkasan` as the main overview destination. The second dashboard-style item was removed from primary navigation.
 - `/admin/control-center` remains as a contextual monitoring workspace accessible from the Ringkasan header. It covers payment verification, completed-but-unpaid orders, active work, activity feed and role-aware shortcuts.
 - The existing URL and permission checks are preserved. This reduces navigation choices without deleting capability or breaking existing links.
+
+
+### Customer account server boundary
+
+- The customer account route layout is now a server component that calls getSession() before rendering any account page. Anonymous sessions are redirected to /login; non-customer roles are redirected to /admin.
+- Client-side navigation/auth state remains in the extracted account-shell.tsx, preserving the compact five-destination navigation, grouped secondary settings and notification bell.
+- A UI contract asserts that the account route layout is not a client component and requires the server-side customer role check.
+- This closes the earlier gap where the account page's first response could return an unauthenticated app shell before client redirect. Account APIs already require a session and scope records to session.userId.
