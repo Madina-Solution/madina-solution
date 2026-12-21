@@ -70,7 +70,7 @@ assert(
 );
 assert(
   "Whole archived conversation restore is permission-guarded and audited",
-  read("src/app/api/admin/messages/archived/route.ts").includes('method: "PATCH"') === false &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("export async function PATCH(request: NextRequest)") &&
   read("src/app/api/admin/messages/archived/route.ts").includes('hasPermission(session.role, "messages.manage")') &&
   read("src/app/api/admin/messages/archived/route.ts").includes("deletedAt: null") &&
   read("src/app/api/admin/messages/archived/route.ts").includes('action: "MESSAGE_THREAD_RESTORED"') &&
