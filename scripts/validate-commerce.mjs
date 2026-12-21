@@ -5,6 +5,7 @@ const assert = (label, condition) => checks.push([label, Boolean(condition)]);
 const schema = read("src/db/schema.ts");
 const orderApi = read("src/app/api/orders/route.ts");
 const checkout = read("src/lib/validations/checkout.ts");
+const couponApi = read("src/app/api/cart/coupon/route.ts");
 const cart = read("src/lib/cart/types.ts");
 const serviceDetail = read("src/app/(public)/services/[slug]/page.tsx");
 const serviceOrder = read("src/app/(public)/services/[slug]/order/page.tsx");
@@ -21,6 +22,10 @@ assert("Services support database-driven customer options", schema.includes('opt
 assert("Products and services support physical/digital/hybrid fulfillment", schema.includes('fulfillmentType: varchar("fulfillment_type"') && orderApi.includes("fulfillmentType"));
 assert("Checkout accepts either productId or serviceId", checkout.includes("serviceId") && checkout.includes("!== Boolean(item.serviceId)"));
 assert("Order API validates service/product configuration server-side", orderApi.includes("serviceOptions") && orderApi.includes("productOptions"));
+assert("Order checkout locks coupon row before consuming usage", orderApi.includes('.for("update")') && orderApi.includes("tx.update(coupons)"));
+assert("Order checkout validates coupon start/end/minimum/usage constraints", orderApi.includes("coupon.startDate") && orderApi.includes("coupon.endDate") && orderApi.includes("coupon.minPurchase") && orderApi.includes("coupon.usageLimit !== null"));
+assert("Coupon usage increment is inside the order transaction", orderApi.includes("tx.update(coupons)") && !orderApi.includes("db.update(coupons)"));
+assert("Coupon preview checks start date and null-safe usage/minimum rules", couponApi.includes("coupon.startDate") && couponApi.includes("coupon.usageLimit !== null") && couponApi.includes("coupon.minPurchase !== null"));
 assert("Customer uploads are bound to authenticated media ownership", orderApi.includes("media.userId") && mediaUpload.includes("Ownership / role checks"));
 assert("Paid + completed orders expose digital deliverables", orderDetailApi.includes('order.paymentStatus === "paid" && order.status === "completed"') && orderDetailApi.includes("downloadableMedia"));
 assert("Downloaded media is protected by order ownership", download.includes("eq(orders.userId, session.userId)") && download.includes('paymentStatus !== "paid"'));
