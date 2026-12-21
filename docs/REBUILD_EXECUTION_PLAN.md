@@ -82,7 +82,9 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 - Open a draft PR; do not merge or deploy production.
 
 ### Phase 1 — Staging and release controls
-- Create an isolated Neon staging branch from production with appropriate retention/protection; use synthetic or anonymized test data only.
+- A child Neon staging branch has been created and its inherited personal data has been anonymized; see `docs/rebuild/PHASE_0_BASELINE.md`.
+- Vercel Preview/Development target only the sanitized staging database through the least-privilege `madina_staging_app` role. Payment and email providers are in non-production safe modes.
+- Neon branch protection is unavailable on the current subscription (`protected=false`). Treat this as an open access-control risk; do not broaden access or restore raw production data.
 - Add protected GitHub environments and required reviewers for staging/production operations.
 - Protect `main`; require CI checks and review before merge.
 - Configure Vercel preview access for reviewers without making private/admin paths public.
@@ -129,3 +131,13 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 - No database migration, seed, write query, deletion or restore was executed.
 - No complete browser-based visual audit, penetration test, load test, payment-provider sandbox test or backup restore test was completed.
 - A staging branch, protected environment credentials, and public crawler access still require verification.
+
+
+## 8.1. Staging and preview isolation — completed in Phase 0 follow-up
+
+- A dedicated Neon staging branch `staging-rebuild-2026-12` (`br-calm-firefly-az20ekss`) was created from the production branch.
+- Staging personal data and business contact details were masked before any Preview/Development environment was directed to it. Password hashes, external identity mappings and reset tokens were removed; media URLs were replaced with a placeholder; payment accounts and live payment methods were disabled; AdSense and real-world site contacts were disabled/replaced.
+- A least-privilege `madina_staging_app` role is scoped to the `Madina Solution` database and `public` schema. Vercel `DATABASE_URL` target split is now Production-only for the live database and Preview/Development for the staging connection.
+- Preview/Development use a separate session secret, manual payment mode and console email mode. Preview's canonical host is the stable Git branch alias. A subsequent code change adds global `noindex` response headers and `robots.txt` exclusion for Preview.
+- Neon protection is not available on the current subscription; the staging branch reports `protected=false`. This is an outstanding plan/access-control limitation, not a completed security control.
+- The branch currently contains an anonymized snapshot, not synthetic fixtures only. Do not restore its parent snapshot or use real production credentials in preview.
