@@ -155,7 +155,7 @@ export default function AccountMessagesPage() {
       if (data.success) {
         setMessages((prev) => prev.filter((m) => m.id !== deleteTarget));
       } else {
-        toast({ type: "error", title: data.error?.message || "Gagal menghapus pesan" });
+        toast({ type: "error", title: data.error?.message || "Gagal mengarsipkan pesan" });
       }
     } catch {
       toast({ type: "error", title: "Terjadi kesalahan" });
@@ -172,9 +172,9 @@ export default function AccountMessagesPage() {
       const data = await res.json();
       if (data.success) {
         setMessages([]);
-        toast({ type: "success", title: "Semua pesan dihapus" });
+        toast({ type: "success", title: "Semua pesan diarsipkan" });
       } else {
-        toast({ type: "error", title: data.error?.message || "Gagal menghapus percakapan" });
+        toast({ type: "error", title: data.error?.message || "Gagal mengarsipkan percakapan" });
       }
     } catch {
       toast({ type: "error", title: "Terjadi kesalahan" });
@@ -195,8 +195,8 @@ export default function AccountMessagesPage() {
           </div>
         </div>
         {messages.length > 0 && (
-          <button onClick={() => setConfirmClearAll(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50" aria-label="Hapus semua pesan">
-            <Trash className="h-3.5 w-3.5" />Hapus Semua
+          <button onClick={() => setConfirmClearAll(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50" aria-label="Arsipkan semua pesan">
+            <Trash className="h-3.5 w-3.5" />Arsipkan Semua
           </button>
         )}
       </div>
@@ -223,7 +223,7 @@ export default function AccountMessagesPage() {
                     {m.isMine && !isEditing && (
                       <div className="mb-1 hidden shrink-0 items-center gap-0.5 group-hover:flex">
                         <button onClick={() => startEdit(m)} className="rounded-lg p-1.5 text-dark-400 hover:bg-dark-100 hover:text-dark-700 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Edit pesan"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button onClick={() => setDeleteTarget(m.id)} className="rounded-lg p-1.5 text-dark-400 hover:bg-red-50 hover:text-red-500" aria-label="Hapus pesan"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => setDeleteTarget(m.id)} className="rounded-lg p-1.5 text-dark-400 hover:bg-red-50 hover:text-red-500" aria-label="Arsipkan pesan"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     )}
                     <div className={cn("max-w-[75%] rounded-2xl px-4 py-2.5 shadow-sm", m.isMine ? "rounded-br-sm bg-primary text-white" : "rounded-bl-sm border border-dark-100 bg-white text-dark-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100")}>
@@ -280,8 +280,8 @@ export default function AccountMessagesPage() {
         </div>
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title="Hapus pesan ini?" description="Pesan akan dihapus permanen." confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
-      <ConfirmDialog open={confirmClearAll} title="Hapus semua pesan?" description="Seluruh riwayat percakapan Anda dengan tim kami akan dihapus permanen dan tidak bisa dikembalikan." confirmLabel="Hapus Semua" variant="danger" isLoading={isClearing} onConfirm={handleClearAll} onCancel={() => setConfirmClearAll(false)} />
+      <ConfirmDialog open={!!deleteTarget} title="Arsipkan pesan ini?" description="Pesan disembunyikan dari percakapan aktif, tetapi tetap tersimpan di arsip sistem." confirmLabel="Arsipkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={confirmClearAll} title="Arsipkan semua pesan?" description="Seluruh riwayat percakapan akan disembunyikan dari inbox aktif. Data tetap tersimpan di arsip sistem sesuai kebijakan retensi." confirmLabel="Arsipkan Semua" variant="danger" isLoading={isClearing} onConfirm={handleClearAll} onCancel={() => setConfirmClearAll(false)} />
     </div>
   );
 }
