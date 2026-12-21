@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash, createHmac } from "node:crypto";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
-import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
+import { orders, orderItems, orderStatusHistory, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { checkoutSchema } from "@/lib/validations/checkout";
 import { generateOrderNumber } from "@/lib/order-number";
-import type { ProductOption } from "@/db/schema";
+import { CheckoutResolutionError, calculateCouponDiscountMinor, decimalToMinorUnits, minorUnitsToDecimal, resolveCheckoutItems, sumCheckoutSubtotalMinor } from "@/lib/commerce/resolve-checkout-items";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._~-]{16,128}$/;
 
@@ -141,85 +141,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Load and validate all products, calculate trusted prices
-    const validatedItems: {
-      productId: string | null;
-      serviceId: string | null;
-      name: string;
-      quantity: number;
-      unitPrice: number;
-      subtotal: number;
-      configuration: Record<string, unknown>;
-      notes: string | undefined;
-      designFiles: string[];
-      fulfillmentType: "physical" | "digital" | "hybrid";
-    }[] = [];
-
-    for (const item of data.items) {
-      if (item.productId) {
-        const productResult = await db.select().from(products).where(and(eq(products.id, item.productId), eq(products.isActive, true))).limit(1);
-        const product = productResult[0];
-        if (!product) return NextResponse.json({ success: false, error: { code: "PRODUCT_NOT_FOUND", message: "Produk tidak ditemukan atau tidak aktif" } }, { status: 400 });
-
-        const minOrder = product.minOrder || 1;
-        if (item.quantity < minOrder) return NextResponse.json({ success: false, error: { code: "QUANTITY_ERROR", message: `${product.name}: Minimal order ${minOrder} ${product.unit}` } }, { status: 400 });
-
-        let unitPrice = Number(product.basePrice);
-        const productOptions = (product.options || []) as ProductOption[];
-        const designFiles: string[] = [];
-
-        for (const option of productOptions) {
-          if (option.required && !item.selectedOptions[option.key]) return NextResponse.json({ success: false, error: { code: "OPTION_REQUIRED", message: `${product.name}: ${option.name} wajib dipilih` } }, { status: 400 });
-          if ((option.type === "select" || option.type === "radio") && option.values) {
-            const selectedValue = item.selectedOptions[option.key];
-            if (selectedValue) {
-              const optionVal = option.values.find((v) => v.value === selectedValue);
-              if (!optionVal) return NextResponse.json({ success: false, error: { code: "INVALID_OPTION", message: `${product.name}: Opsi ${option.name} tidak valid` } }, { status: 400 });
-              if (optionVal.priceModifier) unitPrice += optionVal.priceModifier;
-            }
-          }
-          if (option.type === "file" && item.selectedOptions[option.key]) designFiles.push(item.selectedOptions[option.key]);
-        }
-
-        if (designFiles.length > 0 && session) {
-          const owned = await db.select({ url: media.url }).from(media).where(and(eq(media.userId, session.userId), eq(media.purpose, "customer_upload"), eq(media.status, "uploaded")));
-          const allowed = new Set(owned.map((m) => m.url));
-          if (designFiles.some((url) => !allowed.has(url))) return NextResponse.json({ success: false, error: { code: "INVALID_UPLOAD_REFERENCE", message: "Salah satu file lampiran tidak valid atau bukan milik akun Anda" } }, { status: 400 });
-        }
-
-        const subtotal = unitPrice * item.quantity;
-        validatedItems.push({ productId: product.id, serviceId: null, name: product.name, quantity: item.quantity, unitPrice, subtotal, configuration: item.selectedOptions, notes: item.notes, designFiles, fulfillmentType: (product.fulfillmentType || "physical") as "physical" | "digital" | "hybrid" });
-      } else if (item.serviceId) {
-        const serviceResult = await db.select().from(services).where(and(eq(services.id, item.serviceId), eq(services.isActive, true))).limit(1);
-        const service = serviceResult[0];
-        if (!service) return NextResponse.json({ success: false, error: { code: "SERVICE_NOT_FOUND", message: "Layanan tidak ditemukan atau tidak aktif" } }, { status: 400 });
-
-        let unitPrice = Number(service.startingPrice || 0);
-        const serviceOptions = (service.options || []) as ProductOption[];
-        const designFiles: string[] = [];
-        for (const option of serviceOptions) {
-          if (option.required && !item.selectedOptions[option.key]) return NextResponse.json({ success: false, error: { code: "OPTION_REQUIRED", message: `${service.name}: ${option.name} wajib diisi` } }, { status: 400 });
-          if ((option.type === "select" || option.type === "radio") && option.values) {
-            const selectedValue = item.selectedOptions[option.key];
-            if (selectedValue) {
-              const optionVal = option.values.find((v) => v.value === selectedValue);
-              if (!optionVal) return NextResponse.json({ success: false, error: { code: "INVALID_OPTION", message: `${service.name}: Opsi ${option.name} tidak valid` } }, { status: 400 });
-              if (optionVal.priceModifier) unitPrice += optionVal.priceModifier;
-            }
-          }
-          if (option.type === "file" && item.selectedOptions[option.key]) designFiles.push(item.selectedOptions[option.key]);
-        }
-        if (designFiles.length > 0 && session) {
-          const owned = await db.select({ url: media.url }).from(media).where(and(eq(media.userId, session.userId), eq(media.purpose, "customer_upload"), eq(media.status, "uploaded")));
-          const allowed = new Set(owned.map((m) => m.url));
-          if (designFiles.some((url) => !allowed.has(url))) return NextResponse.json({ success: false, error: { code: "INVALID_UPLOAD_REFERENCE", message: "Salah satu file lampiran tidak valid atau bukan milik akun Anda" } }, { status: 400 });
-        }
-        const subtotal = unitPrice * item.quantity;
-        validatedItems.push({ productId: null, serviceId: service.id, name: service.name, quantity: item.quantity, unitPrice, subtotal, configuration: item.selectedOptions, notes: item.notes, designFiles, fulfillmentType: (service.fulfillmentType || "physical") as "physical" | "digital" | "hybrid" });
-      }
-    }
-
-    const orderSubtotal = validatedItems.reduce((sum, i) => sum + i.subtotal, 0);
+    // 2. Resolve product/service lines through the shared server-side quote engine.
+    const validatedItems = await resolveCheckoutItems(data.items, session?.userId || null);
+    const orderSubtotalMinor = sumCheckoutSubtotalMinor(validatedItems);
+    const orderSubtotal = minorUnitsToDecimal(orderSubtotalMinor);
 
     // 2b. Validate payment method (always required) and shipping method
     // (required only for delivery). Cost/existence is always re-read from
@@ -229,16 +154,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: { code: "PAYMENT_METHOD_INVALID", message: "Metode pembayaran tidak ditemukan atau tidak aktif" } }, { status: 400 });
     }
 
-    let shippingCost = 0;
+    let shippingCostMinor = 0n;
     let resolvedShippingMethodId: string | null = null;
     if (data.deliveryMethod === "delivery") {
-      const [shippingMethod] = await db.select().from(shippingMethods).where(and(eq(shippingMethods.id, data.shippingMethodId!), eq(shippingMethods.isActive, true))).limit(1);
+      const [shippingMethod] = await db.select().from(shippingMethods)
+        .where(and(eq(shippingMethods.id, data.shippingMethodId!), eq(shippingMethods.isActive, true)))
+        .limit(1);
       if (!shippingMethod) {
         return NextResponse.json({ success: false, error: { code: "SHIPPING_METHOD_INVALID", message: "Metode pengiriman tidak ditemukan atau tidak aktif" } }, { status: 400 });
       }
-      shippingCost = Number(shippingMethod.cost);
+      shippingCostMinor = decimalToMinorUnits(shippingMethod.cost);
       resolvedShippingMethodId = shippingMethod.id;
     }
+    const shippingCost = minorUnitsToDecimal(shippingCostMinor);
 
     // 3. Create order and reserve coupon usage transactionally.
     const orderNumber = await generateOrderNumber();
@@ -266,7 +194,7 @@ export async function POST(request: NextRequest) {
         throw new OrderRequestError("IDEMPOTENCY_RESULT_UNAVAILABLE", 409, "Hasil pesanan belum tersedia. Gunakan kunci yang sama untuk mencoba kembali.");
       }
 
-      let orderDiscount = 0;
+      let orderDiscountMinor = 0n;
       let couponId: string | null = null;
 
       if (data.couponCode) {
@@ -292,19 +220,16 @@ export async function POST(request: NextRequest) {
         if (coupon.usageLimit !== null && (coupon.usageCount ?? 0) >= coupon.usageLimit) {
           throw new OrderRequestError("COUPON_LIMIT_REACHED", 409, "Kupon sudah mencapai batas penggunaan");
         }
-        if (coupon.minPurchase !== null && orderSubtotal < Number(coupon.minPurchase)) {
+        if (coupon.minPurchase !== null && orderSubtotalMinor < decimalToMinorUnits(coupon.minPurchase)) {
           throw new OrderRequestError("COUPON_MIN_PURCHASE", 400, `Minimum pembelian untuk kupon ini adalah ${coupon.minPurchase}`);
         }
 
-        if (coupon.discountType === "percentage") {
-          orderDiscount = (orderSubtotal * Number(coupon.discountValue)) / 100;
-          if (coupon.maxDiscount !== null) {
-            orderDiscount = Math.min(orderDiscount, Number(coupon.maxDiscount));
-          }
-        } else {
-          orderDiscount = Number(coupon.discountValue);
-        }
-        orderDiscount = Math.min(orderDiscount, orderSubtotal);
+        orderDiscountMinor = calculateCouponDiscountMinor(
+          orderSubtotalMinor,
+          coupon.discountType,
+          coupon.discountValue,
+          coupon.maxDiscount,
+        );
         couponId = coupon.id;
 
         // This update is in the same transaction as the order. Any later
@@ -315,7 +240,9 @@ export async function POST(request: NextRequest) {
         }).where(eq(coupons.id, coupon.id));
       }
 
-      const orderTotal = orderSubtotal - orderDiscount + shippingCost;
+      const orderDiscount = minorUnitsToDecimal(orderDiscountMinor);
+      const orderTotalMinor = orderSubtotalMinor - orderDiscountMinor + shippingCostMinor;
+      const orderTotal = minorUnitsToDecimal(orderTotalMinor);
 
       // Create order
       const [newOrder] = await tx
@@ -342,10 +269,10 @@ export async function POST(request: NextRequest) {
           paymentStatus: "unpaid",
           paymentMethodId: paymentMethod.id,
           shippingMethodId: resolvedShippingMethodId,
-          subtotal: String(orderSubtotal),
-          discount: String(orderDiscount),
-          shippingCost: String(shippingCost),
-          total: String(orderTotal),
+          subtotal: orderSubtotal,
+          discount: orderDiscount,
+          shippingCost,
+          total: orderTotal,
           couponId,
           notes: data.notes,
           idempotencyKeyHash: idempotencyData.keyHash,
@@ -362,7 +289,7 @@ export async function POST(request: NextRequest) {
           provider: "manual",
           providerPaymentId: `manual-${newOrder.id}`,
           reference: newOrder.orderNumber,
-          amount: String(orderTotal),
+          amount: orderTotal,
           currency: "IDR",
           status: "pending",
           paymentMethod: paymentMethod.name,
@@ -463,6 +390,12 @@ export async function POST(request: NextRequest) {
           { status: 409 },
         );
       }
+    }
+    if (error instanceof CheckoutResolutionError) {
+      return NextResponse.json(
+        { success: false, error: { code: error.code, message: error.message } },
+        { status: error.status },
+      );
     }
     if (error instanceof OrderRequestError) {
       return NextResponse.json(
