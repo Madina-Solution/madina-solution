@@ -28,7 +28,7 @@
 | Payment methods | Admin settings | `isActive=false` | Edit `isActive=true` | Do not remove while referenced by orders/payments |
 | Shipping methods | Admin settings | `isActive=false` | Edit `isActive=true` | Do not remove while referenced by orders/shipments |
 | Users / staff | Admin user management | `isActive=false` | Existing activation toggle | Do not erase identity tied to orders/audit events |
-| Messages | Customer/admin inbox | Set `deleted_at` timestamp | **Not yet exposed in UI.** Retained rows can be recovered by a controlled admin restore operation; do not claim self-service restore until implemented. | Not during normal operations; subject to retention/legal policy |
+| Messages | Customer/admin inbox | Set `deleted_at` timestamp | Admin **Arsip pesan** panel groups the 500 most recently scanned archived messages by customer; **Pulihkan percakapan** restores the archived customer thread. Requires `messages.manage`; restore is audited. | Not during normal operations; subject to retention/legal policy |
 | Media objects | Media Manager | Storage object is permanently deleted, then DB row is tombstoned with `deletedAt` | No application restore. Requires an independent storage backup/version if available. | **Irreversible at storage level.** Keep explicit confirmation and warning |
 | Orders | Status workflow, details, assignment and design revisions | Transition to `cancelled` only through valid state machine | Reopen only through a specifically designed transition, not direct status editing | Never hard-delete in ordinary admin workflow |
 | Payments / refunds / settlement / payouts | Provider workflows and reconciliation | Provider-specific failure, refund, reversal or correction | Follow corresponding provider/reconciliation process | Never hard-delete financial evidence |
@@ -47,7 +47,7 @@
 
 ## Gaps to close before calling lifecycle management complete
 
-1. Add an admin archived-message view and a permission-guarded restore action for `messages.deleted_at`. Until then, archived conversations remain in the database but are not discoverable in the normal inbox.
+1. The admin archived-message view and conversation restore action are implemented. Verify the workflow with an authenticated `messages.manage` account in staging, including restoring one thread and confirming the messages reappear in the active inbox. The archive view scans a maximum of 500 latest archived message rows per request; older archives may need pagination if volume grows.
 2. Decide a formal retention schedule for messages, media metadata, audit history and customer data. Legal erasure requests should be a separate controlled workflow, not a generic Delete button.
 3. Add dependency-aware UI explanations before deactivation or deletion, including linked orders, usage counts and public visibility.
 4. Add an explicit media backup/version policy before promising restoration of deleted uploads.
