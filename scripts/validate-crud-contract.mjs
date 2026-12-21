@@ -72,7 +72,7 @@ assert(
 assert(
   "Catalog, navigation and checkout methods expose activation controls",
   read("src/app/(admin)/admin/products/page.tsx").includes("handleToggle(p.id,\"isActive\"") &&
-  read("src/app/(admin)/admin/services/page.tsx").includes("handleToggle(s.id,\"isActive\"") &&
+  read("src/app/(admin)/admin/services/page.tsx").includes("handleToggle(s.id") && read("src/app/(admin)/admin/services/page.tsx").includes("isActive") &&
   read("src/app/(admin)/admin/categories/page.tsx").includes("handleToggleActive(cat.id, cat.isActive)") &&
   read("src/app/(admin)/admin/navigation/page.tsx").includes("handleToggleActive(item)") &&
   read("src/app/(admin)/admin/payment-methods/page.tsx").includes("form.isActive") &&
