@@ -81,4 +81,78 @@ class CatalogFormattingTest {
         assertEquals("Glossy", response.item.options?.single()?.values?.single()?.label)
         assertNull(response.item.description)
     }
+
+
+    @Test
+    fun productDetailContractDecodesDatabaseDecimalRatingAsString() {
+        val response = json.decodeFromString<CatalogDetailResponse>("""
+            {
+              "success": true,
+              "type": "product",
+              "item": {
+                "id": "product-id",
+                "name": "Kartu nama",
+                "slug": "kartu-nama",
+                "rating": "4.8",
+                "reviewCount": 17,
+                "price": 12500
+              }
+            }
+        """.trimIndent())
+
+        assertEquals("4.8", response.item.rating)
+        assertEquals(17, response.item.reviewCount)
+        assertEquals(12500.0, response.item.price!!, 0.0)
+    }
+
+    @Test
+    fun serviceDetailContractDecodesFeaturesDeliverablesAndProcessSteps() {
+        val response = json.decodeFromString<CatalogDetailResponse>("""
+            {
+              "success": true,
+              "type": "service",
+              "supportWhatsApp": "6281234567890",
+              "item": {
+                "id": "service-id",
+                "name": "Desain identitas merek",
+                "slug": "desain-identitas-merek",
+                "description": "Layanan identitas visual untuk usaha.",
+                "shortDescription": "Identitas visual usaha.",
+                "imageUrl": "https://example.test/brand.jpg",
+                "images": ["https://example.test/brand-1.jpg"],
+                "price": 85000,
+                "features": ["Riset singkat", "Konsep visual"],
+                "deliverables": ["Logo utama", "Panduan warna"],
+                "processSteps": [
+                  { "title": "Brief", "description": "Mengumpulkan kebutuhan." },
+                  { "title": "Konsep", "description": "Menyusun arah visual." }
+                ],
+                "estimatedDays": 5,
+                "options": [
+                  {
+                    "id": "package",
+                    "name": "Paket",
+                    "key": "package",
+                    "type": "select",
+                    "required": true,
+                    "values": [
+                      { "label": "Dasar", "value": "basic", "priceModifier": 0 },
+                      { "label": "Lengkap", "value": "full", "priceModifier": 50000 }
+                    ]
+                  }
+                ]
+              }
+            }
+        """.trimIndent())
+
+        assertEquals("service", response.type)
+        assertEquals("Identitas visual usaha.", response.item.shortDescription)
+        assertEquals(listOf("Riset singkat", "Konsep visual"), response.item.features)
+        assertEquals(listOf("Logo utama", "Panduan warna"), response.item.deliverables)
+        assertEquals("Brief", response.item.processSteps?.first()?.title)
+        assertEquals(2, response.item.processSteps?.size)
+        assertEquals(50000.0, response.item.options?.single()?.values?.last()?.priceModifier!!, 0.0)
+        assertEquals("6281234567890", response.supportWhatsApp)
+    }
+
 }
