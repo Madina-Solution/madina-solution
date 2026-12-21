@@ -392,8 +392,8 @@ export async function POST(request: NextRequest) {
           id: newOrder.id,
           orderNumber: newOrder.orderNumber,
           status: newOrder.status,
-          total: Number(newOrder.total),
-          shippingCost: Number(newOrder.shippingCost),
+          total: String(newOrder.total),
+          shippingCost: String(newOrder.shippingCost),
           createdAt: newOrder.createdAt,
         },
         paymentMethod: {
