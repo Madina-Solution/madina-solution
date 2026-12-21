@@ -31,7 +31,13 @@ export default async function ServicesPage() {
   // Keep the landing page focused on a small set of featured offers.
   // The full catalogue remains available through the grouped browse links.
   const featuredServices = serviceList.slice(0, 4);
-  const additionalServices = serviceList.slice(4);
+  const groupedServiceSlugs = new Set(
+    SERVICE_NAV_GROUPS.flatMap((group) => group.items).flatMap((item) => {
+      const match = item.href.match(/^\/services\/([^/?]+)/);
+      return match ? [match[1]] : [];
+    }),
+  );
+  const additionalServices = serviceList.slice(4).filter((service) => !groupedServiceSlugs.has(service.slug));
 
   return (
     <div className="py-12 lg:py-20">
