@@ -25,7 +25,9 @@ class CartRepository @Inject constructor(
 
     suspend fun saveCart(items: List<CartItemDraft>) = withContext(Dispatchers.IO) {
         encryptedCartStore.save(items)
-        if (items.isEmpty()) encryptedCartStore.clearOrderKey()
+        // Any cart-line edit changes the order payload; an earlier key must
+        // not be reused with a different basket after an ambiguous failure.
+        encryptedCartStore.clearOrderKey()
     }
 
     suspend fun getOrCreateOrderKey(): String = withContext(Dispatchers.IO) {
