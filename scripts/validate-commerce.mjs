@@ -15,6 +15,7 @@ const androidAuthApi = read("android/core/network/src/main/java/com/madinasoluti
 const androidCookieJar = read("android/app/src/main/java/com/madinasolution/android/network/PersistentSessionCookieJar.kt");
 const androidAuthRepository = read("android/app/src/main/java/com/madinasolution/android/account/AuthRepository.kt");
 const androidAuthViewModel = read("android/app/src/main/java/com/madinasolution/android/account/AuthViewModel.kt");
+const androidAccountSheet = read("android/app/src/main/java/com/madinasolution/android/account/AccountSheet.kt");
 const androidAppGradle = read("android/app/build.gradle.kts");
 const cart = read("src/lib/cart/types.ts");
 const serviceDetail = read("src/app/(public)/services/[slug]/page.tsx");
@@ -49,6 +50,8 @@ assert("Android OkHttp persists only the Madina HTTPS session cookie", androidCo
 assert("Android session cookies are encrypted with AES-GCM and Android Keystore", androidCookieJar.includes("AES/GCM/NoPadding") && androidCookieJar.includes("AndroidKeyStore") && androidCookieJar.includes("KeyGenParameterSpec"));
 assert("Android logout always clears the encrypted local cookie", androidAuthRepository.includes("finally") && androidAuthRepository.includes("sessionCookieJar.clear()"));
 assert("Android logout leaves authenticated UI state after local cookie clear", androidAuthViewModel.includes("repository.logout()") && androidAuthViewModel.includes("user = null"));
+assert("Android password input is not stored in saveable Compose state", /var password by remember\s*\{/.test(androidAccountSheet) && !/var password by rememberSaveable/.test(androidAccountSheet));
+assert("Android clears password memory after successful sign-in", androidAccountSheet.includes("LaunchedEffect(state.user?.id)") && androidAccountSheet.includes("password = \"\""));
 assert("Android HttpClient uses the persistent session cookie jar", androidNetworkModule.includes("PersistentSessionCookieJar") && androidNetworkModule.includes(".cookieJar(cookieJar)"));
 assert("Android app enables Kotlin serialization for secure cookie storage", androidAppGradle.includes('id("org.jetbrains.kotlin.plugin.serialization")'));
 assert("Order checkout locks coupon row before consuming usage", orderApi.includes('.for("update")') && orderApi.includes("tx.update(coupons)"));
