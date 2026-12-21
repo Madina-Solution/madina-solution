@@ -24,7 +24,7 @@ assert("Secondary account destinations are grouped behind Lainnya", accountLayou
 assert("Notifications remain reachable from the account header", accountLayout.includes("<NotificationBell className=\"shrink-0\" />"));
 
 const servicesPage = read("src/app/(public)/services/page.tsx");
-assert("Services landing page shows four featured offers and collapses browse links by need", servicesPage.includes("serviceList.slice(0, 4)") && servicesPage.includes("<details className=\"group mt-3") && servicesPage.includes("Lihat {group.items.length} pilihan"));
+assert("Services landing page keeps four featured offers, every remaining database service, and compact browse-by-need groups", servicesPage.includes("serviceList.slice(0, 4)") && servicesPage.includes("additionalServices = serviceList.slice(4)") && servicesPage.includes("Layanan lainnya") && servicesPage.includes("<details className=\"group mt-3") && servicesPage.includes("Lihat {group.items.length} pilihan"));
 const homeServices = read("src/components/home/services.tsx");
 const homeProducts = read("src/components/home/featured-products.tsx");
 const homeTestimonials = read("src/components/home/testimonials.tsx");
