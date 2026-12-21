@@ -25,6 +25,16 @@ export const checkoutItemSchema = z.object({
   notes: z.string().max(1000).optional(),
 }).refine((item) => Boolean(item.productId) !== Boolean(item.serviceId), { message: "Pesanan harus mengacu ke produk atau layanan." });
 
+export const checkoutQuoteSchema = z.object({
+  deliveryMethod: z.enum(["pickup", "delivery"]),
+  shippingMethodId: z.string().uuid().optional(),
+  items: z.array(checkoutItemSchema).min(1, "Keranjang tidak boleh kosong").max(50, "Maksimal 50 item per permintaan."),
+  couponCode: z.string().max(50).optional(),
+}).strict().refine((data) => data.deliveryMethod !== "delivery" || Boolean(data.shippingMethodId), {
+  message: "Metode pengiriman wajib dipilih",
+  path: ["shippingMethodId"],
+});
+
 export const checkoutSchema = z.object({
   customer: checkoutCustomerSchema,
   address: checkoutAddressSchema,
@@ -32,7 +42,7 @@ export const checkoutSchema = z.object({
   deliveryMethod: z.enum(["pickup", "delivery"]),
   paymentMethodId: z.string().uuid("Metode pembayaran wajib dipilih"),
   shippingMethodId: z.string().uuid().optional(),
-  items: z.array(checkoutItemSchema).min(1, "Keranjang tidak boleh kosong"),
+  items: z.array(checkoutItemSchema).min(1, "Keranjang tidak boleh kosong").max(50, "Maksimal 50 item per pesanan."),
   notes: z.string().max(2000).optional(),
   couponCode: z.string().max(50).optional(),
 }).refine((data) => data.deliveryMethod !== "delivery" || Boolean(data.shippingMethodId), {
