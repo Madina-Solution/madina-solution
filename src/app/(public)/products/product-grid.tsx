@@ -51,9 +51,6 @@ const PRODUCT_REVEAL_STEP = 12;
 
 export function ProductGrid({ products, currentParams, totalCount, categories }: Props) {
   const [visibleCount, setVisibleCount] = React.useState(INITIAL_PRODUCT_COUNT);
-  React.useEffect(() => {
-    setVisibleCount(INITIAL_PRODUCT_COUNT);
-  }, [products]);
   const visibleProducts = products.slice(0, visibleCount);
   const router = useRouter();
   const pathname = usePathname();
