@@ -37,7 +37,11 @@ let _validated = false;
 export function validateEnvironment(): { valid: boolean; missing: string[]; warnings: string[] } {
   if (_validated) return { valid: true, missing: [], warnings: [] };
 
-  const isProd = process.env.NODE_ENV === "production";
+  // Vercel Preview also runs with NODE_ENV=production. Use VERCEL_ENV when
+  // available so preview deployments do not inherit production-only provider checks.
+  const isProd = process.env.VERCEL_ENV
+    ? process.env.VERCEL_ENV === "production"
+    : process.env.NODE_ENV === "production";
   const missing: string[] = [];
   const warnings: string[] = [];
 
