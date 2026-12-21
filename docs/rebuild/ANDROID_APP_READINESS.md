@@ -23,7 +23,7 @@ The current network layer now contains:
 - `CheckoutApi`: `GET /api/v1/checkout/options`, returning active payment/shipping methods and decimal-string shipping costs.
 - `OrdersApi`: `POST /api/orders`, requiring `Idempotency-Key`, with request/response DTOs and decimal-string order amounts.
 
-All three APIs are registered through Hilt. Serialization tests cover checkout options, product/service order payloads and decimal-string order responses. The current Compose screen still does not render checkout options or submit orders; native account, cart and checkout ViewModels/UI are future work.
+All APIs are registered through Hilt. `AuthApi` covers email/password login, registration, current identity and logout. OkHttp uses a persistent cookie jar that stores only the `madina_session` cookie encrypted with AES-GCM and Android Keystore. Serialization tests cover auth, checkout options, product/service order payloads and decimal-string order responses. The current Compose screen still does not render auth, checkout options or submit orders; native account, cart and checkout ViewModels/UI are future work.
 
 The user can browse product/service cards, open item details and contact the business through WhatsApp or the website contact page. The app has light/dark theme support. The network client sets connection/read/call timeouts; the application manifest denies cleartext traffic, and the build configuration requires an HTTPS API origin.
 
@@ -31,7 +31,7 @@ The user can browse product/service cards, open item details and contact the bus
 
 The following capabilities are not evidenced in the inspected Android source and must not be described as existing features:
 
-- Customer registration, login, logout, session renewal and Google/GitHub OAuth.
+- Customer login/registration UI, account/logout flow, session renewal and native Google/GitHub OAuth. The network AuthApi and encrypted cookie bridge exist, but the user-facing flow and lifecycle tests do not.
 - Customer profile, addresses and account settings.
 - Persistent shopping cart, product option selection and price calculation.
 - Quote/checkout submission and customer confirmation.
@@ -151,7 +151,7 @@ Extract each feature when implementation begins. Every feature should own its UI
 
 1. Keep the current catalogue MVP buildable while extracting the screen into maintainable feature files.
 2. Continue agreeing and versioning mobile API contracts with the web backend; catalogue, checkout-options and idempotent order-creation interfaces now exist in `:core:network`.
-3. Add a native mobile session contract and account workflows next. Build checkout UI only after a shared product/service quote contract and native idempotency-key lifecycle are integrated.
+3. Build the email/password login, registration, current-user and logout UI over the new AuthApi; test seven-day cookie expiry and Keystore recovery. Then add product/service quote and cart state before checkout UI.
 4. Expand test coverage beyond the current catalogue formatting test source.
 5. Add Play publishing only after internal QA and privacy/compliance review.
 
@@ -159,9 +159,9 @@ Extract each feature when implementation begins. Every feature should own its UI
 
 A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_BACKEND_API_GAPS.md). The key blockers are:
 
-- Android networking now exposes catalogue GETs, public checkout-options GET and idempotent order-create POST. Its OkHttp client still has no `CookieJar` or mobile bearer-token interceptor.
-- Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. The Android client cannot rely on this session until secure cookie persistence or a dedicated mobile access/refresh-token contract exists.
-- The web social-auth source now targets Google and GitHub. The server verifies the Firebase ID token and signed provider identity, then independently verifies Google email through OIDC UserInfo or GitHub email through `/user/emails` using the short-lived provider access token. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android sign-in is not implemented.
+- Android networking now exposes catalogue GETs, auth login/register/me/logout, public checkout-options GET and idempotent order-create POST. OkHttp uses an encrypted persistent `CookieJar`; there is no mobile bearer-token/refresh-token flow yet.
+- Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. Android now persists this cookie encrypted with Android Keystore through its OkHttp CookieJar. No server-side refresh/revocation record exists yet.
+- The web social-auth source now targets Google and GitHub. The server verifies the Firebase ID token and signed provider identity, then independently verifies Google email through OIDC UserInfo or GitHub email through `/user/emails` using the short-lived provider access token. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android social sign-in is not implemented. Android now has the cookie-based email/password auth network contract.
 - A public active payment/shipping options endpoint and Android Retrofit contract now exist; integration into the customer checkout UI remains future work.
 - Cart validation accepts product IDs only even though order creation accepts products and services.
 - Server-side coupon active/start/end/minimum/usage checks and atomic usage reservation now run inside the order transaction. Order creation also has a required idempotency key and replay response; the Android checkout feature still needs to preserve the key across retries.
