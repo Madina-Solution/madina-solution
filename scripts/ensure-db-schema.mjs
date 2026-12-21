@@ -25,6 +25,7 @@ const requiredColumns = [
   { table: "articles", column: "translations", sql: `ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
   { table: "faqs", column: "translations", sql: `ALTER TABLE "faqs" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
   { table: "navigation_items", column: "translations", sql: `ALTER TABLE "navigation_items" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
+  { table: "messages", column: "deleted_at", sql: `ALTER TABLE "messages" ADD COLUMN IF NOT EXISTS "deleted_at" timestamp` },
   // orders.payment_method_id / shipping_method_id / payment_proof are added
   // in requiredStatements below (after payment_methods/shipping_methods are
   // created), since the FK columns can't be added before their target tables exist.
@@ -271,7 +272,8 @@ async function main() {
            OR (table_name = 'shipping_methods' AND column_name IN ('name','cost','is_active'))
            OR (table_name = 'orders' AND column_name IN ('payment_method_id','shipping_method_id','payment_proof'))
            OR (table_name = 'finance_categories' AND column_name IN ('name','type','is_active'))
-           OR (table_name = 'finance_transactions' AND column_name IN ('type','status','amount','transaction_date','payment_id')))
+           OR (table_name = 'finance_transactions' AND column_name IN ('type','status','amount','transaction_date','payment_id'))
+           OR (table_name = 'messages' AND column_name = 'deleted_at'))
        ORDER BY table_name, ordinal_position`
     );
 
