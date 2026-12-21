@@ -168,3 +168,11 @@ After reviewing all media-like columns in the staging schema, the following inhe
 - Payment-method logos, design revision file/preview URLs, review image arrays, message attachments and order-item design file arrays.
 
 Post-update verification returned zero unredacted external thumbnails/image arrays in those content tables, zero remaining article canonical overrides, zero payment-method logos, zero design file URLs, zero review/message attachments and zero order-item design files. These updates were applied only to the staging child branch. The public brand logo in site settings remains, since it is a public brand asset rather than customer media.
+
+
+## 8.4. Archived conversation recovery
+
+- The admin message workspace now includes an **Arsip pesan** panel. The archive listing and restore action are restricted to roles with `messages.manage`.
+- Archived rows are grouped by customer thread. Restore clears `messages.deleted_at` for that customer's archived conversation and records `MESSAGE_THREAD_RESTORED` in the audit log.
+- The archive query currently scans up to 500 latest archived messages. Add paging/cursor support if real usage exceeds this bound.
+- CI's CRUD contract validates the endpoint permission, audit event and UI control. Authenticated staging browser verification remains before calling the complete archive/restore workflow release-ready.
