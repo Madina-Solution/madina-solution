@@ -16,7 +16,7 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     const body = await request.json();
     const parsed = updateTestimonialSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Data tidak valid" } }, { status: 400 });
-    const [updated] = await db.update(testimonials).set(body).where(eq(testimonials.id, id)).returning();
+    const [updated] = await db.update(testimonials).set(parsed.data).where(eq(testimonials.id, id)).returning();
     if (!updated) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Tidak ditemukan" } }, { status: 404 });
     await db.insert(auditLogs).values({ userId: session.userId, action: "TESTIMONIAL_UPDATED", resource: "testimonials", resourceId: id, metadata: body });
     return NextResponse.json({ success: true, testimonial: updated });
