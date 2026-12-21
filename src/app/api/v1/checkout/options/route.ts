@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { paymentMethods, shippingMethods } from "@/db/schema";
 import { checkRateLimit, RATE_LIMITS, rateLimitHeaders } from "@/lib/security/rate-limit";
