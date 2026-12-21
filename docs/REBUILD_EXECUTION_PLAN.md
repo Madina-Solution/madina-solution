@@ -224,18 +224,20 @@ This section supersedes earlier Phase 0 statements where the connected services 
 
 - Neon branch `staging-rebuild-2026-12` (`br-calm-firefly-az20ekss`) exists, is READY, and is a child of the production branch. The `Madina Solution` database contains 51 public tables.
 - The branch is **not protected**. Attempting to enable Neon branch protection returned a plan-entitlement error. Do not describe this control as enabled.
-- Read-only inspection confirms the branch is not fully sanitized. It still contains 3 address rows, 19 orders with guest contact fields populated, and 35 media rows whose URL/storage key are not the staging placeholder. This does not prove each value is a real person's data, but it is sufficient to block broad preview access until reviewed and masked.
+- A follow-up pattern-based aggregate review refined the earlier count-only concern. The 3 address rows have generic test/staging markers in recipient and location fields; all 3 address phone values match the configured public site contact. The 19 orders have generic markers in guest names/emails and shipping-address snapshots; all 19 guest phone/WhatsApp fields match the configured public site contact. These results suggest synthetic/demo placeholders rather than distinct customer contact records. No raw values were selected or printed.
+- All 35 media rows currently have `storage_provider=local`, `purpose=staging_asset`, `visibility=private`, and `status=uploaded`. Aggregate checks show placeholder/staging markers in their URLs, staging markers in storage keys, generic prefixes in original filenames, empty metadata, no absolute HTTP URLs, and no references to a user, order or design revision. These look like staging fixtures, not inherited customer uploads. The local backing files themselves were not inspected.
+- Therefore, populated columns alone must not be treated as proof that raw personal data remains. The audited address/order/media fields now look masked by marker-based aggregate checks, but this is not a complete audit of every PII-bearing table or provider credential.
 - Checks also confirm zero non-null password hashes, zero external auth identity rows, zero password reset tokens, zero active payment methods and zero active newsletter subscribers.
 - The `madina_staging_app` role exists but has SELECT, INSERT, UPDATE and DELETE on core tables such as users and orders. It is an application write role, not a read-only CI role. Do not give it to untrusted PR jobs or broad collaborators.
 - No staging writes or masking operations were performed during this revalidation. The branch was inspected with aggregate/read-only queries only.
-- Before connecting Vercel Preview or CI to this branch for authenticated tests, complete a reviewed staging-only masking operation for address/contact/order/media PII, verify media storage references, rotate any inherited provider credentials, and then re-run aggregate checks. Do not restore the parent snapshot.
+- Before connecting broad Vercel Preview or CI access to this branch, complete a whole-branch PII review beyond the audited address/order/media columns, inspect local media backing files or confirm they are generated placeholders, review/rotate inherited provider credentials, and verify the exact staging connection. Do not run blanket masking against fields already carrying staging markers, and do not restore the parent snapshot.
 - Neon branch protection is unavailable on the current plan. Compensating controls must include restricted Neon project membership, restricted Vercel environment access, no production credentials in preview, and short-lived least-privilege credentials.
 
 ### GitHub and CI
 
 - Repository visibility is currently **public**. This is a repository-level exposure decision; the connected checks do not establish that the entire commit history is free of credentials. Run a history-aware secret scan and review environment examples before publishing additional sensitive implementation details. Do not commit secrets.
-- Pull request #5 remains open and draft. Current head commit: `0441b1dfbfd6b88ed8c317ca02f6fa49e03f7b24`.
-- For that commit, Web CI passed, Android CI passed, and the Android/repository security workflow passed. CodeQL Android analysis completed successfully.
+- Pull request #5 remains open and draft. Current head commit at this revalidation: `49d721a60c1b5e0bd2bdba81a800a044a7c5ab96`.
+- For that commit, Web CI, Android CI and Android/repository security all completed successfully. Android unit tests, lint, debug build, dependency audit, static checks and CodeQL Android analysis completed successfully.
 - Passing CI validates compilation/static contracts/build, not end-to-end behavior, payment provider behavior, production safety, or Play Store readiness.
 
 ### Dashboard and Android scope
