@@ -16,6 +16,8 @@ const env = read('src/lib/env.ts');
 assert('Homepage lives inside the shared public layout', !fs.existsSync('src/app/page.tsx') && publicLayout.includes('getPublicSiteConfig'));
 assert('Public layout consumes the same site config', publicLayout.includes('getPublicSiteConfig') && publicLayout.includes('siteName={config.siteName}'));
 assert('Admin layout requires explicit admin.access', adminLayout.includes('hasAnyPermission(session.role, ["admin.access"])'));
+assert('Admin shell uses the centralized admin.access permission instead of a duplicate role allow-list', !adminShell.includes('ADMIN_ROLES') && adminShell.includes('hasPermission(user.role, "admin.access")'));
+assert('Admin navigation uses concise Indonesian workspaces', ['Penjualan', 'Katalog & Konten', 'Studio & Produksi', 'Keuangan', 'Sistem & Pengaturan'].every((label) => adminShell.includes(`label: "${label}"`)));
 assert('Admin shell renders shared branding logo', adminShell.includes('siteLogo') && (adminShell.includes('BrandMark') || adminShell.includes('SiteImage')));
 assert('Admin sidebar hides visual scrollbar while retaining overflow', adminShell.includes('overflow-y-auto') && adminShell.includes('scrollbar-hide'));
 assert('Proxy enforces route-level admin permissions', proxy.includes('getAdminRoutePermission') && proxy.includes('hasPermission'));
