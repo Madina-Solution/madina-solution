@@ -22,6 +22,13 @@ const androidCookieJar = read("android/app/src/main/java/com/madinasolution/andr
 const androidAuthRepository = read("android/app/src/main/java/com/madinasolution/android/account/AuthRepository.kt");
 const androidAuthViewModel = read("android/app/src/main/java/com/madinasolution/android/account/AuthViewModel.kt");
 const androidAccountSheet = read("android/app/src/main/java/com/madinasolution/android/account/AccountSheet.kt");
+const androidCartStore = read("android/app/src/main/java/com/madinasolution/android/cart/EncryptedCartStore.kt");
+const androidCartRepository = read("android/app/src/main/java/com/madinasolution/android/cart/CartRepository.kt");
+const androidCartViewModel = read("android/app/src/main/java/com/madinasolution/android/cart/CartViewModel.kt");
+const androidCartSheet = read("android/app/src/main/java/com/madinasolution/android/cart/CartSheet.kt");
+const androidNativeConfigurator = read("android/app/src/main/java/com/madinasolution/android/cart/NativeConfigurator.kt");
+const androidMainActivity = read("android/app/src/main/java/com/madinasolution/android/MainActivity.kt");
+const androidCatalogApi = read("android/core/network/src/main/java/com/madinasolution/core/network/CatalogApi.kt");
 const androidAppGradle = read("android/app/build.gradle.kts");
 const checkoutValidation = read("src/lib/validations/checkout.ts");
 const cart = read("src/lib/cart/types.ts");
@@ -70,6 +77,13 @@ assert("Android logout leaves authenticated UI state after local cookie clear", 
 assert("Android password input is not stored in saveable Compose state", /var password by remember\s*\{/.test(androidAccountSheet) && !/var password by rememberSaveable/.test(androidAccountSheet));
 assert("Android clears password memory after successful sign-in", androidAccountSheet.includes("LaunchedEffect(state.user?.id)") && androidAccountSheet.includes("password = \"\""));
 assert("Android account sheet exposes session retry after connectivity failure", androidAccountSheet.includes("onRefresh: () -> Unit") && androidAccountSheet.includes("onRefresh, enabled = !state.isSubmitting"));
+assert("Android cart is persisted as AES-GCM ciphertext using a distinct Keystore key", androidCartStore.includes("AES/GCM/NoPadding") && androidCartStore.includes("AndroidKeyStore") && androidCartStore.includes("madina_solution_cart_key"));
+assert("Android cart repository uses the server quote endpoint and persists draft changes", androidCartRepository.includes("checkoutApi.getCheckoutQuote") && androidCartRepository.includes("encryptedCartStore.save"));
+assert("Android cart ViewModel refreshes server quotes on item, shipping and coupon changes", androidCartViewModel.includes("refreshQuote()") && androidCartViewModel.includes("repository.quote(") && androidCartViewModel.includes("setDeliveryMethod") && androidCartViewModel.includes("applyCoupon"));
+assert("Android cart UI renders server decimal-string quote totals", androidCartSheet.includes("quote.total") && androidCartSheet.includes("formatIdr(quote.total)") && androidCartSheet.includes("isPriceLocked"));
+assert("Android configurator enforces required choices and blocks unsupported required file uploads", androidNativeConfigurator.includes("requiredOptionsComplete") && androidNativeConfigurator.includes("hasUnsupportedRequiredFile"));
+assert("Android app shell wires catalog configuration, cart sheet and cart ViewModel", androidMainActivity.includes("NativeConfigurator(") && androidMainActivity.includes("CartSheetContent(") && androidMainActivity.includes("cartViewModel.addItem"));
+assert("Android catalog options include defaults, placeholders and validation contract", androidCatalogApi.includes("defaultValue: String?") && androidCatalogApi.includes("CatalogOptionValidation"));
 assert("Android HttpClient uses the persistent session cookie jar", androidNetworkModule.includes("PersistentSessionCookieJar") && androidNetworkModule.includes(".cookieJar(cookieJar)"));
 assert("Android app enables Kotlin serialization for secure cookie storage", androidAppGradle.includes('id("org.jetbrains.kotlin.plugin.serialization")'));
 assert("Order checkout locks coupon row before consuming usage", orderApi.includes('.for("update")') && orderApi.includes("tx.update(coupons)"));
