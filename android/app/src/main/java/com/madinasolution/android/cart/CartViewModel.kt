@@ -331,8 +331,3 @@ class CartViewModel @Inject constructor(
         const val MAX_QUANTITY = 1_000_000
     }
 }
-    private companion object {
-        const val MAX_CART_LINES = 50
-        const val MAX_QUANTITY = 1_000_000
-    }
-}
