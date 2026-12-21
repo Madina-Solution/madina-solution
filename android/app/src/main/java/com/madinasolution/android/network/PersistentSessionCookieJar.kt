@@ -125,7 +125,18 @@ class PersistentSessionCookieJar(
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existing != null) return existing
+        if (existing != null) {
+            val usable = runCatching {
+                Cipher.getInstance(TRANSFORMATION).apply {
+                    init(Cipher.ENCRYPT_MODE, existing)
+                }
+            }.isSuccess
+            if (usable) return existing
+
+            // Keystore keys can be invalidated after device security changes.
+            // Remove the unusable alias so a fresh session key can be generated.
+            keyStore.deleteEntry(KEY_ALIAS)
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
