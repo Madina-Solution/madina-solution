@@ -46,7 +46,7 @@ export class CheckoutResolutionError extends Error {
 }
 
 export function decimalToMinorUnits(value: string | number | null | undefined): bigint {
-  if (value === null || value === undefined || value === "") return 0n;
+  if (value === null || value === undefined || value === "") return BigInt(0);
 
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new Error("Invalid monetary value");
@@ -57,24 +57,24 @@ export function decimalToMinorUnits(value: string | number | null | undefined): 
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
   if (!match) throw new Error("Invalid decimal monetary value");
 
-  const sign = match[1] === "-" ? -1n : 1n;
+  const sign = match[1] === "-" ? -BigInt(1) : BigInt(1);
   const whole = BigInt(match[2]);
   const fraction = BigInt((match[3] ?? "").padEnd(2, "0"));
-  return sign * (whole * 100n + fraction);
+  return sign * (whole * BigInt(100) + fraction);
 }
 
 export function minorUnitsToDecimal(value: bigint): string {
-  const sign = value < 0n ? "-" : "";
-  const absolute = value < 0n ? -value : value;
-  const whole = absolute / 100n;
-  const fraction = String(absolute % 100n).padStart(2, "0");
+  const sign = value < BigInt(0) ? "-" : "";
+  const absolute = value < BigInt(0) ? -value : value;
+  const whole = absolute / BigInt(100);
+  const fraction = String(absolute % BigInt(100)).padStart(2, "0");
   return `${sign}${whole}.${fraction}`;
 }
 
 function roundDivideHalfUp(numerator: bigint, denominator: bigint): bigint {
-  if (denominator <= 0n) throw new Error("Invalid monetary denominator");
-  if (numerator < 0n) return -roundDivideHalfUp(-numerator, denominator);
-  return (numerator + denominator / 2n) / denominator;
+  if (denominator <= BigInt(0)) throw new Error("Invalid monetary denominator");
+  if (numerator < BigInt(0)) return -roundDivideHalfUp(-numerator, denominator);
+  return (numerator + denominator / BigInt(2)) / denominator;
 }
 
 export function calculateCouponDiscountMinor(
@@ -84,19 +84,19 @@ export function calculateCouponDiscountMinor(
   maxDiscount: string | number | null,
 ): bigint {
   const configured = decimalToMinorUnits(discountValue);
-  if (configured <= 0n) return 0n;
+  if (configured <= BigInt(0)) return BigInt(0);
 
   let discount = discountType === "percentage"
-    ? roundDivideHalfUp(subtotalMinor * configured, 10_000n)
+    ? roundDivideHalfUp(subtotalMinor * configured, BigInt(10000))
     : configured;
 
   if (maxDiscount !== null) {
     const maximum = decimalToMinorUnits(maxDiscount);
-    if (maximum >= 0n) discount = discount > maximum ? maximum : discount;
+    if (maximum >= BigInt(0)) discount = discount > maximum ? maximum : discount;
   }
 
   if (discount > subtotalMinor) discount = subtotalMinor;
-  return discount < 0n ? 0n : discount;
+  return discount < BigInt(0) ? BigInt(0) : discount;
 }
 
 function validateAndPriceOptions(
@@ -110,7 +110,7 @@ function validateAndPriceOptions(
     throw new CheckoutResolutionError("INVALID_OPTION_KEY", 400, `${entityName}: terdapat opsi konfigurasi yang tidak dikenal.`);
   }
 
-  let modifierMinor = 0n;
+  let modifierMinor = BigInt(0);
   const designFiles: string[] = [];
 
   for (const option of options) {
@@ -258,7 +258,7 @@ export async function resolveCheckoutItems(
         (product.metadata as ProductAdminMetadata | null) ?? null,
       );
       const unitPriceMinor = baseMinor + modifierMinor;
-      if (unitPriceMinor < 0n) {
+      if (unitPriceMinor < BigInt(0)) {
         throw new CheckoutResolutionError("INVALID_PRICE_CONFIGURATION", 400, "Harga konfigurasi produk tidak valid.");
       }
 
@@ -296,7 +296,7 @@ export async function resolveCheckoutItems(
       );
       const baseMinor = decimalToMinorUnits(service.startingPrice);
       const unitPriceMinor = baseMinor + modifierMinor;
-      if (unitPriceMinor < 0n) {
+      if (unitPriceMinor < BigInt(0)) {
         throw new CheckoutResolutionError("INVALID_PRICE_CONFIGURATION", 400, "Harga konfigurasi layanan tidak valid.");
       }
 
@@ -345,5 +345,5 @@ export async function resolveCheckoutItems(
 }
 
 export function sumCheckoutSubtotalMinor(items: ResolvedCheckoutLine[]): bigint {
-  return items.reduce((sum, item) => sum + item.subtotalMinor, 0n);
+  return items.reduce((sum, item) => sum + item.subtotalMinor, BigInt(0));
 }
