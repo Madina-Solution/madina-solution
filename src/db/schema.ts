@@ -455,6 +455,7 @@ export const messages = pgTable("messages", {
   attachments: jsonb("attachments").$type<string[]>().default([]),
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at"),
 });
 
 // Newsletter Subscribers Table
