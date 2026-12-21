@@ -25,6 +25,10 @@ const requiredColumns = [
   { table: "articles", column: "translations", sql: `ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
   { table: "faqs", column: "translations", sql: `ALTER TABLE "faqs" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
   { table: "navigation_items", column: "translations", sql: `ALTER TABLE "navigation_items" ADD COLUMN IF NOT EXISTS "translations" jsonb DEFAULT '{}'::jsonb` },
+  { table: "orders", column: "idempotency_key_hash", sql: `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "idempotency_key_hash" varchar(64)` },
+  { table: "orders", column: "idempotency_scope_hash", sql: `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "idempotency_scope_hash" varchar(64)` },
+  { table: "orders", column: "idempotency_request_hash", sql: `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "idempotency_request_hash" varchar(64)` },
+  { table: "orders", column: "idempotency_response", sql: `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "idempotency_response" jsonb` },
   { table: "messages", column: "deleted_at", sql: `ALTER TABLE "messages" ADD COLUMN IF NOT EXISTS "deleted_at" timestamp` },
   // orders.payment_method_id / shipping_method_id / payment_proof are added
   // in requiredStatements below (after payment_methods/shipping_methods are
@@ -150,6 +154,7 @@ const requiredStatements = [
      pm."name", jsonb_build_object('paymentMethodId', pm."id", 'accountNumber', pm."account_number", 'legacyBackfill', true), o."created_at", o."updated_at"
    FROM "orders" o JOIN "payment_methods" pm ON pm."id" = o."payment_method_id" AND pm."type" = 'bank_transfer'
    WHERE NOT EXISTS (SELECT 1 FROM "payments" p WHERE p."order_id" = o."id" AND p."provider" = 'manual');`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "orders_idempotency_key_hash_unique" ON "orders" ("idempotency_key_hash");`,
   `CREATE INDEX IF NOT EXISTS "messages_deleted_at_idx" ON "messages" ("deleted_at");`,
 
 ];
@@ -275,7 +280,8 @@ async function main() {
            OR (table_name = 'orders' AND column_name IN ('payment_method_id','shipping_method_id','payment_proof'))
            OR (table_name = 'finance_categories' AND column_name IN ('name','type','is_active'))
            OR (table_name = 'finance_transactions' AND column_name IN ('type','status','amount','transaction_date','payment_id'))
-           OR (table_name = 'messages' AND column_name = 'deleted_at'))
+           OR (table_name = 'messages' AND column_name = 'deleted_at')
+           OR (table_name = 'orders' AND column_name IN ('idempotency_key_hash','idempotency_scope_hash','idempotency_request_hash','idempotency_response')))
        ORDER BY table_name, ordinal_position`
     );
 
