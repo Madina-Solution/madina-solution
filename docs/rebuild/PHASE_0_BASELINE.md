@@ -232,3 +232,15 @@ The following setup was completed after the initial baseline audit. Production w
 3. This is a cloned dataset with anonymization, not a fully synthetic seed dataset. New test fixtures must use synthetic identities and files only.
 4. Vercel's env variables are encrypted and their values were not printed. Their target scopes and keys were verified without decrypting secrets.
 5. Production DB and production environment variable values were not changed. No migrations, seeds or tests wrote to production.
+
+
+## 13. First UX vertical slice and preview verification
+
+The initial admin shell and dashboard refactor is now included in this branch:
+
+- Admin sidebar destinations use Indonesian labels: Ringkasan, Pusat Kendali, Penjualan, Katalog & Konten, Studio & Produksi, Keuangan, and Sistem & Pengaturan.
+- The duplicate client-side `ADMIN_ROLES` allow-list was removed from the admin shell. The shell now checks the centralized `admin.access` permission; server layout, proxy route permission map, and API permission checks remain in place.
+- The admin landing dashboard was reduced to four actionable operational queues: pending confirmation, design review, quality control and ready-to-ship. It retains an order pipeline and the six newest orders, with shortcut visibility based on role permissions.
+- The dashboard no longer presents gross order value as a headline revenue KPI. An order amount is not proof of collected or settled revenue; accounting metrics remain a separate follow-up requiring reconciliation against payment, refund and settlement records.
+- The preview deployment was checked over HTTP: public home, `/robots.txt`, `/admin` and `/api/health` returned HTTP 200 after same-origin redirects where applicable. At the tested deployed revision, public home and admin/login responses included `X-Robots-Tag: noindex, nofollow, noarchive`; preview `robots.txt` returned `User-Agent: * / Disallow: /`. An unauthenticated request to `/admin` resolved to the login page.
+- The tested preview's health endpoint correctly showed DB connected and safe payment/email modes, but still reported `NODE_ENV=production` as its environment label. A subsequent branch commit changes health reporting to prefer `VERCEL_ENV`; that change requires its own completed deployment verification before it can be called verified.
