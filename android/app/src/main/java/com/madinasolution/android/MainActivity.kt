@@ -303,6 +303,7 @@ private fun CatalogScreen(
                 onLogin = authViewModel::login,
                 onRegister = authViewModel::register,
                 onLogout = authViewModel::logout,
+                onRefresh = authViewModel::refresh,
                 onClearError = authViewModel::clearError,
             )
         }
