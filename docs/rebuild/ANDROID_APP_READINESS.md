@@ -161,7 +161,7 @@ A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_B
 
 - Current Android networking exposes only the two public catalogue GET calls. Its OkHttp client has no `CookieJar`.
 - Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. The Android client cannot rely on this session until secure cookie persistence or a dedicated mobile access/refresh-token contract exists.
-- The web social-auth source now targets Google and GitHub, and the server checks the signed provider claim plus verified email. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android sign-in is not implemented.
+- The web social-auth source now targets Google and GitHub. The server verifies the Firebase ID token and signed provider identity, then independently verifies Google email through OIDC UserInfo or GitHub email through `/user/emails` using the short-lived provider access token. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android sign-in is not implemented.
 - A public active payment/shipping options endpoint and Android Retrofit contract now exist; integration into the customer checkout UI remains future work.
 - Cart validation accepts product IDs only even though order creation accepts products and services.
 - Checkout needs server-side coupon-limit/expiry/minimum enforcement and atomic usage reservation, plus idempotent order creation before mobile retries can be considered safe.
