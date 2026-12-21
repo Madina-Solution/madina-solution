@@ -30,6 +30,7 @@ assert("Admin dashboard is action-first and grouped around operational queues", 
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
 const productGrid = read("src/app/(public)/products/product-grid.tsx");
 assert("Product catalogue progressively reveals 12 items without route navigation", productGrid.includes("INITIAL_PRODUCT_COUNT = 12") && productGrid.includes("PRODUCT_REVEAL_STEP = 12") && productGrid.includes("visibleProducts.map") && productGrid.includes("Tampilkan produk lainnya"));
+assert("Catalog reveal state resets through a route-param keyed component, not a setState effect", read("src/app/(public)/products/page.tsx").includes("key={JSON.stringify(params)}") && !productGrid.includes("React.useEffect"));
 assert('Admin shell renders shared branding logo', adminShell.includes('siteLogo') && (adminShell.includes('BrandMark') || adminShell.includes('SiteImage')));
 assert('Admin sidebar hides visual scrollbar while retaining overflow', adminShell.includes('overflow-y-auto') && adminShell.includes('scrollbar-hide'));
 assert('Proxy enforces route-level admin permissions', proxy.includes('getAdminRoutePermission') && proxy.includes('hasPermission'));
