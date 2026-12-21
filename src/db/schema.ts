@@ -284,9 +284,17 @@ export const orders = pgTable("orders", {
   assignedProduction: uuid("assigned_production").references(() => users.id),
   estimatedCompletion: timestamp("estimated_completion"),
   completedAt: timestamp("completed_at"),
+  // Idempotency metadata is nullable for historical orders and required only
+  // for new API requests carrying an Idempotency-Key header.
+  idempotencyKeyHash: varchar("idempotency_key_hash", { length: 64 }),
+  idempotencyScopeHash: varchar("idempotency_scope_hash", { length: 64 }),
+  idempotencyRequestHash: varchar("idempotency_request_hash", { length: 64 }),
+  idempotencyResponse: jsonb("idempotency_response").$type<Record<string, unknown>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  idempotencyKeyHashUnique: uniqueIndex("orders_idempotency_key_hash_unique").on(table.idempotencyKeyHash),
+}));
 
 // Order Items Table
 export const orderItems = pgTable("order_items", {
