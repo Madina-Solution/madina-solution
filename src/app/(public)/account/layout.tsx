@@ -12,7 +12,6 @@ import {
   Settings,
   LogOut,
   ChevronRight,
-  Bell,
   MessageSquare,
   WalletCards,
 } from "lucide-react";
@@ -188,7 +187,7 @@ export default function AccountLayout({
                   </Link>
                 );
               })}
-              <li className="list-none">
+              <div className="relative shrink-0">
                 <details open={isMoreActive} className="relative">
                   <summary className="flex shrink-0 cursor-pointer list-none items-center gap-2 whitespace-nowrap rounded-full bg-dark-100 px-4 py-2 text-sm font-medium text-dark-600 dark:bg-slate-900 dark:text-slate-300">
                     Lainnya <ChevronRight className="h-4 w-4" />
@@ -208,7 +207,7 @@ export default function AccountLayout({
                     })}
                   </div>
                 </details>
-              </li>
+              </div>
               <button
                 onClick={handleLogout}
                 className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
