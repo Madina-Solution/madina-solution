@@ -35,6 +35,7 @@ class CartViewModel @Inject constructor(
     private val _state = MutableStateFlow(CartUiState())
     val state = _state.asStateFlow()
     private var quoteJob: Job? = null
+    private var cartInteractedBeforeRestore = false
 
     init {
         restoreAndLoadOptions()
@@ -42,30 +43,39 @@ class CartViewModel @Inject constructor(
 
     private fun restoreAndLoadOptions() {
         viewModelScope.launch {
+            var persistenceError: String? = null
             val restored = try {
                 repository.loadCart()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                persistenceError = "Keranjang tersimpan tidak dapat dibaca. Perubahan baru tetap dapat dilakukan di sesi ini."
                 emptyList()
             }
-            _state.value = _state.value.copy(items = restored, isLoading = false)
-            runCatching { repository.loadCheckoutOptions() }
-                .onSuccess { options ->
-                    val selected = _state.value
-                    _state.value = selected.copy(
-                        checkoutOptions = options,
-                        shippingMethodId = selected.shippingMethodId
-                            ?: options.shippingMethods.firstOrNull()?.id,
-                        optionsError = null,
-                    )
-                    refreshQuote()
-                }
-                .onFailure { error ->
-                    _state.value = _state.value.copy(
-                        optionsError = error.message ?: "Opsi checkout belum dapat dimuat.",
-                    )
-                }
+            val current = _state.value
+            _state.value = current.copy(
+                items = if (cartInteractedBeforeRestore) current.items else restored,
+                isLoading = false,
+                error = persistenceError,
+            )
+
+            try {
+                val options = repository.loadCheckoutOptions()
+                val selected = _state.value
+                _state.value = selected.copy(
+                    checkoutOptions = options,
+                    shippingMethodId = selected.shippingMethodId
+                        ?: options.shippingMethods.firstOrNull()?.id,
+                    optionsError = null,
+                )
+                refreshQuote()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(
+                    optionsError = error.message ?: "Opsi checkout belum dapat dimuat.",
+                )
+            }
         }
     }
 
@@ -125,24 +135,36 @@ class CartViewModel @Inject constructor(
 
     fun retryOptions() {
         viewModelScope.launch {
-            runCatching { repository.loadCheckoutOptions() }
-                .onSuccess { options ->
-                    _state.value = _state.value.copy(
-                        checkoutOptions = options,
-                        shippingMethodId = _state.value.shippingMethodId ?: options.shippingMethods.firstOrNull()?.id,
-                        optionsError = null,
-                    )
-                    refreshQuote()
-                }
-                .onFailure { error ->
-                    _state.value = _state.value.copy(optionsError = error.message ?: "Opsi checkout belum dapat dimuat.")
-                }
+            try {
+                val options = repository.loadCheckoutOptions()
+                _state.value = _state.value.copy(
+                    checkoutOptions = options,
+                    shippingMethodId = _state.value.shippingMethodId ?: options.shippingMethods.firstOrNull()?.id,
+                    optionsError = null,
+                )
+                refreshQuote()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(optionsError = error.message ?: "Opsi checkout belum dapat dimuat.")
+            }
         }
     }
 
     private fun updateItems(items: List<CartItemDraft>) {
+        cartInteractedBeforeRestore = true
         _state.value = _state.value.copy(items = items, error = null)
-        viewModelScope.launch { runCatching { repository.saveCart(items) } }
+        viewModelScope.launch {
+            try {
+                repository.saveCart(items)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(
+                    error = "Keranjang hanya tersimpan sementara pada sesi ini. Periksa ruang penyimpanan perangkat.",
+                )
+            }
+        }
         refreshQuote()
     }
 
