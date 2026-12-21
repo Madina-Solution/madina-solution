@@ -82,8 +82,8 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 - Open a draft PR; do not merge or deploy production.
 
 ### Phase 1 — Staging and release controls
-- A child Neon staging branch has been created and its inherited personal data has been anonymized; see `docs/rebuild/PHASE_0_BASELINE.md`.
-- Vercel Preview/Development target only the sanitized staging database through the least-privilege `madina_staging_app` role. Payment and email providers are in non-production safe modes.
+- A child Neon staging branch exists, but aggregate revalidation found residual address, guest-contact and media references that may contain personal data. No masking write was performed in the latest revalidation. Do not connect Vercel Preview/Development or broad CI access until staging-only masking is explicitly approved, reviewed, executed and verified; see `docs/rebuild/PHASE_0_BASELINE.md`.
+- `madina_staging_app` is a database application write role (SELECT/INSERT/UPDATE/DELETE on core tables), not a least-privilege read-only CI role. Do not provide it to untrusted pull-request jobs. Payment and email providers must remain in non-production safe modes and inherited provider credentials must be reviewed/rotated before preview use.
 - Neon branch protection is unavailable on the current subscription (`protected=false`). Treat this as an open access-control risk; do not broaden access or restore raw production data.
 - Add protected GitHub environments and required reviewers for staging/production operations.
 - Protect `main`; require CI checks and review before merge.
