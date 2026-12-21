@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { auditLogs, messages, users } from "@/db/schema";
@@ -101,7 +101,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "customerId wajib diisi" } }, { status: 400 });
     }
 
-    const [customer] = await db.select({ id: users.id, role: users.role }).from(users).where(and(inArray(users.role, ["customer"]), inArray(users.id, [customerId]))).limit(1);
+    const [customer] = await db.select({ id: users.id, role: users.role }).from(users).where(and(eq(users.role, "customer"), eq(users.id, customerId))).limit(1);
     if (!customer) {
       return NextResponse.json({ success: false, error: { code: "CUSTOMER_INVALID", message: "Akun pelanggan tidak ditemukan" } }, { status: 404 });
     }
