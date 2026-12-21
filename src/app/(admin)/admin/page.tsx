@@ -39,9 +39,8 @@ const PAYMENT_LABELS: Record<string, string> = {
   unpaid: "Belum dibayar",
   pending: "Menunggu pembayaran",
   paid: "Lunas",
-  failed: "Gagal",
+  partial: "Dibayar sebagian",
   refunded: "Dikembalikan",
-  partially_refunded: "Refund sebagian",
 };
 
 const PIPELINE_GROUPS = [
