@@ -197,3 +197,10 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - Services landing now features four lead services and compact browse-by-need disclosure panels, instead of a full repeated image-card grid for each static navigation item.
 - Homepage cards are capped at 3 services, 4 products, 3 testimonials and 4 FAQs. Duplicate headline statistics were removed from the final CTA; all full listings remain accessible from their dedicated routes.
 - UI contract coverage checks these limits. Latest CI/build/preview verification remains required before this slice is marked release-ready.
+
+
+## 8.6. Admin overview consolidation
+
+- Primary sidebar now contains only `Ringkasan` as the main overview destination. The second dashboard-style item was removed from primary navigation.
+- `/admin/control-center` remains as a contextual monitoring workspace accessible from the Ringkasan header. It covers payment verification, completed-but-unpaid orders, active work, activity feed and role-aware shortcuts.
+- The existing URL and permission checks are preserved. This reduces navigation choices without deleting capability or breaking existing links.
