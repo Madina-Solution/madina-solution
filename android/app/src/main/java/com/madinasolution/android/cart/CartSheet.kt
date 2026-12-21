@@ -236,7 +236,11 @@ fun CartSheetContent(
                         }
                     }
                     Text(
-                        "Harga berasal dari server dan belum dikunci. Nilai akhir akan dihitung ulang saat pesanan dibuat.",
+                        if (quote.isPriceLocked) {
+                            "Harga telah dikunci oleh server untuk tahap ini."
+                        } else {
+                            "Harga berasal dari server dan belum dikunci. Nilai akhir akan dihitung ulang saat pesanan dibuat."
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
