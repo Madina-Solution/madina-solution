@@ -18,6 +18,7 @@
     "validate:social-auth": "node scripts/validate-social-auth.mjs",
     "validate:access": "node scripts/validate-access.mjs",
     "validate:persistence": "node scripts/validate-persistence.mjs",
+    "validate:crud": "node scripts/validate-crud-contract.mjs",
     "validate:ui": "node scripts/validate-ui-contract.mjs",
     "validate:seo": "node scripts/validate-seo.mjs",
     "db:migrate": "(drizzle-kit migrate || true) && node scripts/ensure-db-schema.mjs",
