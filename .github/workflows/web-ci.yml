@@ -68,6 +68,7 @@ jobs:
           npm run validate:access
           npm run validate:persistence
           npm run validate:crud
+          npm run validate:api-security
           npm run validate:commerce
           npm run validate:customer-context
 
