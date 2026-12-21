@@ -25,6 +25,13 @@ assert("Notifications remain reachable from the account header", accountLayout.i
 
 const servicesPage = read("src/app/(public)/services/page.tsx");
 assert("Services landing page shows four featured offers and collapses browse links by need", servicesPage.includes("serviceList.slice(0, 4)") && servicesPage.includes("<details className=\"group mt-3") && servicesPage.includes("Lihat {group.items.length} pilihan"));
+const homeServices = read("src/components/home/services.tsx");
+const homeProducts = read("src/components/home/featured-products.tsx");
+const homeTestimonials = read("src/components/home/testimonials.tsx");
+const homeFaq = read("src/components/home/faq.tsx");
+const homeCta = read("src/components/home/cta.tsx");
+assert("Homepage preview sections use compact item limits", homeServices.includes(".limit(3)") && homeProducts.includes(".limit(4)") && homeTestimonials.includes(".limit(3)") && homeFaq.includes(".limit(4)"));
+assert("Homepage CTA does not repeat the public statistics shown in Why Us", !homeCta.includes("getPublicStats") && !homeCta.includes("stats.products"));
 const adminDashboard = read("src/app/(admin)/admin/page.tsx");
 assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
