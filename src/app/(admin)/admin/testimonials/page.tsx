@@ -12,7 +12,7 @@ import { MediaUploader } from "@/components/ui/media-uploader";
 import { useToast } from "@/components/ui/toast";
 import { RichTextEditor } from "@/components/admin/wysiwyg-editor";
 
-type Testimonial = { id: string; name: string; role: string | null; company: string | null; content: string; rating: number | null; isFeatured: boolean | null; avatar: string | null };
+type Testimonial = { id: string; name: string; role: string | null; company: string | null; content: string; rating: number | null; isFeatured: boolean | null; isActive: boolean; avatar: string | null };
 
 export default function AdminTestimonialsPage() {
   const { toast } = useToast();
@@ -23,13 +23,13 @@ export default function AdminTestimonialsPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; name: string } | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [form, setForm] = React.useState({ avatar: "", name: "", role: "", company: "", content: "", rating: 5, isFeatured: false });
+  const [form, setForm] = React.useState({ avatar: "", name: "", role: "", company: "", content: "", rating: 5, isFeatured: false, isActive: true });
 
   const fetchData = React.useCallback(async () => { try { const r = await fetch("/api/admin/testimonials"); const d = await r.json(); if (d.success) setItems(d.testimonials); } catch {} finally { setIsLoading(false); } }, []);
   React.useEffect(() => {
     void (async () => { await fetchData(); })();
   }, [fetchData]);
-  const resetForm = () => { setShowForm(false); setEditId(null); setForm({ avatar: "", name: "", role: "", company: "", content: "", rating: 5, isFeatured: false }); };
+  const resetForm = () => { setShowForm(false); setEditId(null); setForm({ avatar: "", name: "", role: "", company: "", content: "", rating: 5, isFeatured: false, isActive: true }); };
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.content.trim()) { toast({ type: "error", title: "Nama dan testimoni wajib diisi" }); return; }
@@ -44,7 +44,7 @@ export default function AdminTestimonialsPage() {
   };
 
   const handleDelete = async () => { if (!deleteTarget) return; setIsDeleting(true); try { const r = await fetch(`/api/admin/testimonials/${deleteTarget.id}`, { method: "DELETE" }); if ((await r.json()).success) { toast({ type: "success", title: "Testimoni dinonaktifkan" }); fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); } };
-  const startEdit = (t: Testimonial) => { setForm({ avatar: t.avatar || "", name: t.name, role: t.role || "", company: t.company || "", content: t.content, rating: t.rating || 5, isFeatured: !!t.isFeatured }); setEditId(t.id); setShowForm(true); };
+  const startEdit = (t: Testimonial) => { setForm({ avatar: t.avatar || "", name: t.name, role: t.role || "", company: t.company || "", content: t.content, rating: t.rating || 5, isFeatured: !!t.isFeatured, isActive: t.isActive }); setEditId(t.id); setShowForm(true); };
 
   return (
     <div className="space-y-6">
@@ -67,6 +67,7 @@ export default function AdminTestimonialsPage() {
             </div>
             <div className="sm:col-span-2"><RichTextEditor label="Testimoni *" value={form.content} onChange={(content) => setForm(p => ({ ...p, content }))} minHeight={220} placeholder="Tulis testimoni pelanggan…" /></div>
             <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.isFeatured} onChange={(e) => setForm(p => ({ ...p, isFeatured: e.target.checked }))} className="h-4 w-4 rounded border-dark-300 text-primary" /><span className="text-sm text-dark-600">Tampilkan di homepage</span></label>
+            <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm(p => ({ ...p, isActive: e.target.checked }))} className="h-4 w-4 rounded border-dark-300 text-primary" /><span className="text-sm text-dark-600">Aktif di website</span></label>
           </div>
           <div className="mt-4 flex gap-2"><Button onClick={handleSave} isLoading={isSaving}>{editId ? "Simpan" : "Simpan"}</Button><Button variant="outline" onClick={resetForm}>Batal</Button></div>
         </CardContent></Card>
@@ -79,7 +80,7 @@ export default function AdminTestimonialsPage() {
               <div className="flex items-start gap-4">
                 {t.avatar ? <SiteImage src={t.avatar} alt={t.name} width={48} height={48} className="h-12 w-12 rounded-full object-cover" /> : <div className="h-12 w-12 rounded-full bg-dark-100" />}
                 <div className="flex-1">
-                <div className="flex items-center gap-2"><span className="font-medium text-dark">{t.name}</span>{t.company && <span className="text-sm text-dark-500">— {t.company}</span>}{t.isFeatured && <Badge variant="default">Featured</Badge>}</div>
+                <div className="flex items-center gap-2"><span className="font-medium text-dark">{t.name}</span><Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Aktif" : "Diarsipkan"}</Badge>{t.company && <span className="text-sm text-dark-500">— {t.company}</span>}{t.isFeatured && <Badge variant="default">Featured</Badge>}</div>
                 <div className="mt-1 flex gap-0.5">{Array.from({length:5}).map((_,i) => <Star key={i} className={`h-3.5 w-3.5 ${i < (t.rating || 0) ? "fill-yellow-400 text-yellow-400" : "text-dark-200"}`} />)}</div>
                 <p className="mt-2 text-sm text-dark-600 line-clamp-2">{t.content}</p>
                 </div>
