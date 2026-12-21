@@ -125,7 +125,7 @@ class CheckoutOptionsContractTest {
         assertEquals("15000.00", response.shippingCost)
         assertEquals("37500.90", response.total)
         assertEquals("HEMAT10", response.coupon?.code)
-        assertEquals("25000.50", response.items.single().unitPrice)
+        assertEquals("12500.50", response.items.single().unitPrice)
     }
 
     @Test
