@@ -298,7 +298,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
                 <div id="configure" className="mt-6 scroll-mt-24 rounded-[1.5rem] border border-dark-200 bg-white p-4 shadow-sm sm:p-5">
                   <div className="mb-4 flex items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">{t("configureBuy")}</p><h2 className="mt-1 text-xl font-bold text-dark">{t("chooseOrder")}</h2></div><a href="#overview" className="text-xs font-semibold text-dark-400 hover:text-primary">{t("viewDetails")} ↓</a></div>
-                  <ProductConfiguration productId={product.id} productName={product.name} productSlug={product.slug} productThumbnail={product.thumbnail} basePrice={Number(product.basePrice)} unit={unit} minOrder={product.minOrder || 1} options={allOptions} wholesaleTiers={tieredPrices.map((tier) => ({ minQuantity: tier.minQuantity, unitPrice: String(tier.unitPrice) }))} />
+                  <ProductConfiguration productId={product.id} productName={product.name} productSlug={product.slug} productThumbnail={product.thumbnail} basePrice={Number(product.basePrice)} unit={unit} minOrder={product.minOrder || 1} options={allOptions} wholesaleTiers={tieredPrices.map((tier) => ({ minQuantity: tier.minQuantity, maxQuantity: tier.maxQuantity, unitPrice: String(tier.unitPrice) }))} />
                 </div>
               </div>
             </div>
