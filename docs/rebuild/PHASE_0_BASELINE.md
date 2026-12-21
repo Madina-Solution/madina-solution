@@ -332,3 +332,15 @@ This section supersedes earlier baseline statements where newer platform evidenc
 - At the time of this revalidation, PR #5 head was `6c3ea045ee86386403d37fc164777b22305fe235`. Web CI, Android CI and Android/repository security checks passed for this head. Recheck these statuses after any subsequent commit.
 - Current Android implementation is a public catalogue MVP, not a full commerce/account application. Authentication, checkout, payment, order tracking, notification and account workflows remain future work.
 - The admin overview no longer displays a gross-order-value revenue KPI. It is focused on four actionable operational queues, an order pipeline and six recent orders.
+
+### Follow-up aggregate privacy review — 2026-12-21
+
+The newer, schema-aware aggregate review found:
+- 4 users with generic names/emails, no phone numbers and no password hashes.
+- 3 address rows and 19 guest-order snapshots with generic test/staging markers; their contact phone fields match the staging public-site contact setting.
+- 35 local `staging_asset` media rows with placeholder/staging URL and storage markers, generic original-filename prefixes, empty metadata and no user/order/revision references. The local backing files were not inspected.
+- Empty messages, reviews, design revisions, article feedback, sales leads and quotations. Seven notifications contain generic title/message markers; 3 newsletter subscribers have generic email markers and are inactive.
+- 19 shipments have no tracking identifiers/URLs or notes; 19 invoices have no notes/metadata; 9 payment rows have no provider IDs/metadata. Do not delete financial records; two payment rows have successful status.
+- 77 testimonials have generic names/content and no avatars, but one repeated company label does not match known generic markers. Confirm that label is a staging fixture before public preview access.
+
+The previous warning based only on non-empty columns was too broad. These aggregate markers suggest the audited contact and media references are staging fixtures, not raw customer contact data. This remains an aggregate review, not proof that every table or local backing file is sanitized. No staging data was updated or deleted.
