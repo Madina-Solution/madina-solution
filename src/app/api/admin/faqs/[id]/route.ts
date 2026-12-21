@@ -13,6 +13,7 @@ const faqPatchSchema = z.object({
   answer: z.string().min(3).optional(),
   category: z.string().optional(),
   order: z.number().optional(),
+  isActive: z.boolean().optional(),
   translations: z.object({ id: z.object({ question: z.string().optional(), answer: z.string().optional(), category: z.string().optional() }).optional(), en: z.object({ question: z.string().optional(), answer: z.string().optional(), category: z.string().optional() }).optional() }).optional(),
 });
 
