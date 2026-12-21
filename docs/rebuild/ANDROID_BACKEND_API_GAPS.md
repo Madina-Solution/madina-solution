@@ -46,7 +46,7 @@ This means the Android HTTP client can retain the web session cookie across app 
 - Test key invalidation, corrupt preference recovery, app reinstall, process death, relaunch, expiry, logout and replay behavior.
 - Never put session values in plain SharedPreferences, logs, analytics, crash reports or backups.
 
-Account UI can now be developed against the current cookie bridge, but the above lifecycle tests are required before declaring production authentication ready.
+The basic email/password account sheet now uses this cookie bridge. Device-level lifecycle tests for process death, expiry, app reinstall, key invalidation and logout remain mandatory before declaring production authentication ready.
 
 ### B. Google/GitHub social auth is implemented in source; provider configuration still needs verification
 
