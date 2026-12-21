@@ -248,7 +248,7 @@ The initial admin shell and dashboard refactor is now included in this branch:
 
 ## 14. CRUD lifecycle policy
 
-The entity lifecycle matrix is recorded in [ENTITY_LIFECYCLE_MATRIX.md](ENTITY_LIFECYCLE_MATRIX.md). Content/configuration and messages use archive/deactivation; orders and financial ledgers retain explicit state/void/reversal rules; media deletion is irreversible at the storage provider and is presented with a permanent-deletion warning. Archived-message restore UI remains a follow-up gap.
+The entity lifecycle matrix is recorded in [ENTITY_LIFECYCLE_MATRIX.md](ENTITY_LIFECYCLE_MATRIX.md). Content/configuration and messages use archive/deactivation; orders and financial ledgers retain explicit state/void/reversal rules; media deletion is irreversible at the storage provider and is presented with a permanent-deletion warning. The admin inbox now includes a permission-guarded archive panel grouped by customer thread, with a single action to restore all archived messages in that thread. The remaining release gate is an authenticated staging browser test.
 
 
 ### Media-reference masking follow-up
@@ -271,3 +271,13 @@ Post-update verification returned zero unredacted external thumbnails/image arra
 - Archived records are grouped by customer thread. The view scans up to 500 latest archived message rows per request; older history may require pagination if message volume grows.
 - **Pulihkan percakapan** clears `deleted_at` on all archived messages between that customer and the other participant, and writes a `MESSAGE_THREAD_RESTORED` audit event with the restored count.
 - The static CRUD contract now checks the protected archive listing, audit-backed restore endpoint, and admin archive-panel action. A real authenticated staging browser test is still required to verify the complete interaction end to end.
+
+
+### Staging archive lifecycle verification
+
+- The `messages.deleted_at` column and `messages_deleted_at_idx` index were applied only on Neon child branch `br-calm-firefly-az20ekss`.
+- A staging-only synthetic fixture test inserted two support messages, archived both, restored the full customer thread, verified both messages were active again, then removed the synthetic fixture rows. The final fixture count was zero.
+- No production database, production environment variable, or production deployment was modified by this test.
+- The admin archive UI lists grouped customer threads and restores all archived messages for the selected customer in one action. The API requires `messages.manage` and records `MESSAGE_THREAD_RESTORED` with the number of restored messages.
+- The listing scans a maximum of 500 recent archived messages per request. Add cursor pagination if archived message volume grows beyond this operational bound.
+- Authenticated end-to-end browser verification with a staging role that has `messages.manage` remains a release gate.
