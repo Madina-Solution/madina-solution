@@ -6,17 +6,17 @@ import { testimonials } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 
 export async function Testimonials() {
-  const items = await db.select().from(testimonials).where(eq(testimonials.isActive, true)).orderBy(desc(testimonials.isFeatured), desc(testimonials.createdAt)).limit(6);
+  const items = await db.select().from(testimonials).where(eq(testimonials.isActive, true)).orderBy(desc(testimonials.isFeatured), desc(testimonials.createdAt)).limit(3);
   if (items.length === 0) return null;
   return (
-    <section className="bg-dark py-20 lg:py-28">
+    <section className="bg-dark py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">Testimoni</span>
           <h2 className="mt-3 text-3xl font-bold text-white sm:text-4xl lg:text-5xl">Apa Kata Mereka</h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-300">Testimoni pelanggan dikelola melalui database sehingga terus bisa diperbarui dari dashboard.</p>
         </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {items.map((t) => (
             <Card key={t.id} className="h-full border-dark-700 bg-dark-800">
               <CardContent className="p-6">
