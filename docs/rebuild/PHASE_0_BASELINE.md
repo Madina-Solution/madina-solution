@@ -287,7 +287,7 @@ Post-update verification returned zero unredacted external thumbnails/image arra
 
 A reversible SQL-level probe was executed only against Neon staging using the least-privilege `madina_staging_app` role:
 
-1. Inserted one synthetic message between the sanitized staging customer and manager accounts.
+1. Inserted one synthetic message between staging fixture customer and manager accounts.
 2. Set `deleted_at` and verified it appeared in the archived customer-thread query (`archived_for_customer = 1`).
 3. Cleared `deleted_at` for the archived customer thread and verified the message returned to the active query (`active_after_restore = 1`).
 4. Deleted the synthetic probe row at the end of the test.
@@ -328,6 +328,6 @@ This section supersedes earlier baseline statements where newer platform evidenc
 - The `madina_staging_app` role has SELECT/INSERT/UPDATE/DELETE privileges on core tables; it is not appropriate as a general CI read-only credential.
 - No masking write was run in this revalidation. Only aggregate read-only queries were used. Do not connect broad Preview/Development access to this database until masking is complete.
 - Repository visibility is public. A successful workflow secret scan of current files is not a substitute for a history-aware secret review.
-- Current PR #5 head is `0441b1dfbfd6b88ed8c317ca02f6fa49e03f7b24`. Web CI, Android CI and Android/repository security checks passed for this head.
+- At the time of this revalidation, PR #5 head was `6c3ea045ee86386403d37fc164777b22305fe235`. Web CI, Android CI and Android/repository security checks passed for this head. Recheck these statuses after any subsequent commit.
 - Current Android implementation is a public catalogue MVP, not a full commerce/account application. Authentication, checkout, payment, order tracking, notification and account workflows remain future work.
 - The admin overview no longer displays a gross-order-value revenue KPI. It is focused on four actionable operational queues, an order pipeline and six recent orders.
