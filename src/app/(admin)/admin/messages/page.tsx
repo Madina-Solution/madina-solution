@@ -37,14 +37,16 @@ type ThreadMsg = {
   orderNumber: string | null;
 };
 
-type ArchivedMessage = {
-  id: string;
+type ArchivedThread = {
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  messageCount: number;
+  lastMessage: string;
   senderName: string;
   receiverName: string;
-  content: string;
-  createdAt: string;
-  deletedAt: string | null;
-  orderId: string | null;
+  latestMessageAt: string;
+  archivedAt: string | null;
 };
 
 type CustomerOrder = { id: string; orderNumber: string; total: string; paymentStatus: string; status: string; createdAt: string };
@@ -82,7 +84,7 @@ export default function AdminMessagesPage() {
   const [confirmClearThread, setConfirmClearThread] = React.useState(false);
   const [isClearingThread, setIsClearingThread] = React.useState(false);
   const [isArchiveOpen, setIsArchiveOpen] = React.useState(false);
-  const [archivedMessages, setArchivedMessages] = React.useState<ArchivedMessage[]>([]);
+  const [archivedMessages, setArchivedMessages] = React.useState<ArchivedThread[]>([]);
   const [isLoadingArchive, setIsLoadingArchive] = React.useState(false);
   const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -108,7 +110,7 @@ export default function AdminMessagesPage() {
       const response = await fetch("/api/admin/messages/archived", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memuat arsip pesan");
-      setArchivedMessages(data.items || []);
+      setArchivedMessages(data.threads || []);
     } catch (error) {
       toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memuat arsip pesan" });
     } finally {
@@ -211,21 +213,21 @@ export default function AdminMessagesPage() {
     } catch (error) { toast({ type: "error", title: error instanceof Error ? error.message : "Gagal menghapus pesan" }); }
     finally { setIsDeletingMsg(false); setDeleteTarget(null); }
   };
-  const handleRestoreArchived = async (id: string) => {
-    setRestoringId(id);
+  const handleRestoreArchived = async (customerId: string) => {
+    setRestoringId(customerId);
     try {
-      const response = await fetch(`/api/admin/messages/${id}`, {
+      const response = await fetch("/api/admin/messages/archived", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restore: true }),
+        body: JSON.stringify({ customerId }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memulihkan pesan");
-      setArchivedMessages((current) => current.filter((message) => message.id !== id));
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memulihkan percakapan");
+      setArchivedMessages((current) => current.filter((thread) => thread.customerId !== customerId));
       void fetchConversations(true);
-      toast({ type: "success", title: "Pesan dipulihkan" });
+      toast({ type: "success", title: `Percakapan dipulihkan · ${data.restoredCount || 0} pesan` });
     } catch (error) {
-      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memulihkan pesan" });
+      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memulihkan percakapan" });
     } finally {
       setRestoringId(null);
     }
@@ -262,7 +264,7 @@ export default function AdminMessagesPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-100 px-4 py-3 dark:border-slate-800">
             <div>
               <h2 className="text-sm font-black text-dark dark:text-white">Arsip pesan</h2>
-              <p className="mt-0.5 text-xs text-dark-500 dark:text-slate-400">Maksimal 100 pesan terakhir yang diarsipkan. Pulihkan untuk mengembalikannya ke inbox aktif.</p>
+              <p className="mt-0.5 text-xs text-dark-500 dark:text-slate-400">Percakapan dikelompokkan per pelanggan. Pemulihan mengembalikan seluruh pesan yang diarsipkan pada thread tersebut.</p>
             </div>
             <button type="button" onClick={() => void fetchArchivedMessages()} disabled={isLoadingArchive} className="rounded-lg border border-dark-200 px-3 py-2 text-xs font-bold text-dark-600 hover:border-primary/30 hover:text-primary disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
               {isLoadingArchive ? "Memuat…" : "Muat ulang"}
@@ -274,16 +276,16 @@ export default function AdminMessagesPage() {
             <div className="px-5 py-10 text-center text-sm text-dark-500 dark:text-slate-400">Tidak ada pesan yang diarsipkan.</div>
           ) : (
             <div className="divide-y divide-dark-100 dark:divide-slate-800">
-              {archivedMessages.map((message) => (
-                <div key={message.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+              {archivedMessages.map((thread) => (
+                <div key={thread.customerId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-dark-800 dark:text-slate-100">{message.senderName} <span className="font-normal text-dark-400">→</span> {message.receiverName}</p>
-                    <p className="mt-1 line-clamp-2 text-sm text-dark-600 dark:text-slate-300">{message.content}</p>
-                    <p className="mt-1 text-[10px] text-dark-400">Dikirim {formatDate(message.createdAt)} · Diarsipkan {message.deletedAt ? formatDate(message.deletedAt) : "—"}</p>
+                    <p className="truncate text-xs font-bold text-dark-800 dark:text-slate-100">{thread.customerName}<span className="ml-2 font-normal text-dark-400">{thread.customerEmail}</span></p>
+                    <p className="mt-1 line-clamp-2 text-sm text-dark-600 dark:text-slate-300">{thread.lastMessage}</p>
+                    <p className="mt-1 text-[10px] text-dark-400">{thread.messageCount} pesan · Aktivitas {formatDate(thread.latestMessageAt)} · Diarsipkan {thread.archivedAt ? formatDate(thread.archivedAt) : "—"}</p>
                   </div>
-                  <button type="button" onClick={() => void handleRestoreArchived(message.id)} disabled={restoringId === message.id} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs font-bold text-primary transition hover:bg-primary/10 disabled:opacity-50">
-                    {restoringId === message.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
-                    Pulihkan
+                  <button type="button" onClick={() => void handleRestoreArchived(thread.customerId)} disabled={restoringId === thread.customerId} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs font-bold text-primary transition hover:bg-primary/10 disabled:opacity-50">
+                    {restoringId === thread.customerId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
+                    Pulihkan percakapan
                   </button>
                 </div>
               ))}
