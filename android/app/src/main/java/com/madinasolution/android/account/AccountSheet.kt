@@ -36,6 +36,7 @@ fun AccountSheetContent(
     onLogin: (email: String, password: String) -> Unit,
     onRegister: (name: String, email: String, phone: String, password: String) -> Unit,
     onLogout: () -> Unit,
+    onRefresh: () -> Unit,
     onClearError: () -> Unit,
 ) {
     var registerMode by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +104,9 @@ fun AccountSheetContent(
 
         state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onRefresh, enabled = !state.isSubmitting) {
+                Text("Coba periksa status akun lagi")
+            }
         }
 
         if (registerMode) {
