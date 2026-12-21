@@ -22,7 +22,7 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Address update/delete | `PATCH/DELETE /api/account/addresses/{id}` | Owner-scoped update/delete | PATCH field whitelist has now been added and is CI-guarded |
 | Customer order list | `GET /api/account/orders` | Session-scoped order list and summary items | Existing; cookie auth required |
 | Customer order detail | `GET /api/account/orders/{id}` | Owner check, items, status history, revisions, and eligible downloadable files | Existing; cookie auth required |
-| Order creation | `POST /api/orders` | Server reads product/service, options, payment and shipping method, then calculates totals and creates the order | Backend exists; needs idempotency and coupon-integrity fixes |
+| Order creation | `POST /api/orders` | Server calculates product/service prices and creates order/payment/items atomically; requires `Idempotency-Key`, stores hashed key/scope/payload and replay response | Idempotency and coupon reservation are implemented on this branch; native Retrofit contract exists, UI and deployed smoke test remain pending |
 | Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; cookie auth required |
 | Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; account upload required |
 | Public checkout options | `GET /api/v1/checkout/options` | Read-only list of active payment and shipping methods; rate limited; shipping costs are decimal strings | Added on this branch; needs current-head CI and deployed smoke verification |
@@ -83,20 +83,19 @@ A separate public `GET /api/v1/checkout/options` endpoint has now been added on 
 
 **Still required before production checkout:** a shared server-side cart/quote calculator that supports both products and services, and order idempotency for safe mobile retries.
 
-### E. Order creation needs idempotency
+### E. Order idempotency is implemented; native retry lifecycle remains to be wired
 
-`POST /api/orders` has no idempotency-key contract. A user retry after a slow response or dropped connection can create more than one order. Mobile networks make this failure mode common.
+`POST /api/orders` now requires a bounded `Idempotency-Key`. The server stores only SHA-256/HMAC hashes for the key, request and owner scope, plus the first response, on the order row. The unique index arbitrates concurrent requests; creation of the order, payment, items, status history and replay response is one database transaction. An exact retry replays the original response. Reusing the same key with another owner or payload returns HTTP 409.
 
-**Required before mobile checkout:** accept a bounded `Idempotency-Key` per customer/guest checkout attempt, store the result against a unique key and payload fingerprint, and return the original order result for an exact retry. Reject reuse with a different payload. Ensure order and payment creation cannot be duplicated by retrying a request.
+The web checkout generates a UUID, keeps it through ambiguous network/5xx failures in `sessionStorage`, sends it on every retry and clears it after a definitive response. The Android `OrdersApi` now accepts this header, exposes a UUID key generator, DTOs and serialisation tests.
 
-### F. Money values need a stable transport representation
+**Still required before native checkout:** the Android ViewModel/use case must create one key per checkout attempt, retain it across app/process/network retries and clear it only after a definitive response. Add authenticated integration tests for concurrent duplicate requests, exact replay and key/payload mismatch.
 
-Current APIs convert database decimal values to JavaScript `Number`; Android models use Kotlin `Double`. This is not an appropriate foundation for authoritative cart totals or payment amount comparison.
+### F. Money values are being moved to decimal-string contracts
 
-Before mobile cart implementation, define a single contract:
-- Prefer decimal strings for IDR amounts at API boundaries, or integer rupiah units if the business formally enforces whole-rupiah precision.
-- Do not use floating-point arithmetic to calculate or compare payable totals.
-- The server remains the pricing authority; Android only renders the quote returned by the server.
+The public checkout-options endpoint returns shipping costs as decimal strings. `POST /api/orders` now returns order total and shipping cost as decimal strings; Android order DTOs keep those values as strings. The web UI converts only the displayed total to a JavaScript number.
+
+Some legacy account/order and finance endpoints still return JavaScript `Number`. Do not use those values for authoritative payment arithmetic in Android. Before full native finance/order detail work, standardize remaining money endpoints on decimal strings (or integer rupiah minor units if the business formally adopts that invariant). The server remains the pricing authority.
 
 ## 3. Recommended implementation order
 
@@ -104,7 +103,7 @@ Before mobile cart implementation, define a single contract:
 2. **Identity provider alignment:** verify Firebase Console GitHub configuration and web sign-in; then implement native Google/GitHub redirect and session lifecycle for Android.
 3. **Public checkout options:** verify the new Retrofit contract through CI and the endpoint through deployed smoke tests; then build the customer UI.
 4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
-5. **Order idempotency:** make order creation safe under retry and concurrent requests.
+5. **Order idempotency:** wire the native retry lifecycle and verify concurrent request/replay behavior in isolated staging.
 6. **Android account:** profile, addresses, order list and order detail.
 7. **Android checkout:** cart, quote, shipping, payment handoff and payment status.
 8. **Notifications and post-order:** order timeline, revisions, approved downloads and push notifications after their server contracts are verified.
