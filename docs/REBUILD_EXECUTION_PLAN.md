@@ -149,3 +149,8 @@ Do not flatten every specialist route into one enormous page. Keep specialist de
 - The admin landing page now focuses on four operational queues, an order pipeline, and six recent orders instead of the former revenue dashboard, eight KPI cards, multiple chart panels, best-seller lists and stacked activity sections.
 - Gross order value is intentionally not labelled as recognized revenue. Build a trustworthy finance KPI only after documenting the definition and reconciling payments, refunds, payouts and settlement records.
 - Preview noindex and private admin routing have passed an HTTP smoke check on the deployed revision. The latest health-label correction is committed but its own deployment still needs verification.
+
+
+## 8.3. CRUD lifecycle policy
+
+The current entity-by-entity lifecycle and deletion matrix is maintained in [docs/rebuild/ENTITY_LIFECYCLE_MATRIX.md](./ENTITY_LIFECYCLE_MATRIX.md). It distinguishes reversible deactivation/unpublishing, order cancellation, finance void/reversal, archived messages, and irreversible storage deletion. The current gap is restoration of archived messages through an admin interface; archived messages remain in storage but are not visible in the normal inbox.
