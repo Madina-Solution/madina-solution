@@ -10,14 +10,14 @@ const steps = [
 
 export function Process() {
   return (
-    <section className="py-20 lg:py-28">
+    <section className="py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">Proses Kerja</span>
           <h2 className="mt-3 text-3xl font-bold text-dark sm:text-4xl lg:text-5xl">Cara Kami Bekerja</h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-600">Proses yang transparan dan efisien untuk hasil terbaik</p>
         </div>
-        <div className="mt-16 grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
           {steps.map((item) => (
             <div key={item.step} className="text-center">
               <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-primary text-white shadow-lg">
