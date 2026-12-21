@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   WalletCards,
-  CircleGauge,
   Package,
   ShoppingCart,
   Users,
@@ -49,7 +48,6 @@ import { getAdminRoutePermission } from "@/lib/auth/admin-routes";
 import { NotificationBell } from "@/components/account/notification-bell";
 
 const DASHBOARD_ITEM = { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, exact: true };
-const CONTROL_CENTER_ITEM = { href: "/admin/control-center", label: "Pusat Kendali", icon: CircleGauge, exact: false };
 
 const NAV_GROUPS = [
   {
@@ -238,28 +236,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
                 {!collapsed && pathname === DASHBOARD_ITEM.href && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
               </Link>
             </li>
-            {canSee(CONTROL_CENTER_ITEM.href) && (
-              <li>
-                <Link
-                  href={CONTROL_CENTER_ITEM.href}
-                  onClick={() => setSidebarOpen(false)}
-                  title={collapsed ? CONTROL_CENTER_ITEM.label : undefined}
-                  className={cn(
-                    "group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-semibold transition-colors",
-                    pathname.startsWith(CONTROL_CENTER_ITEM.href)
-                      ? "bg-primary/[0.10] text-primary ring-1 ring-primary/10 dark:bg-primary/15"
-                      : "text-dark-600 hover:bg-dark-50 hover:text-dark-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white",
-                    collapsed && "justify-center px-2"
-                  )}
-                >
-                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl", pathname.startsWith(CONTROL_CENTER_ITEM.href) ? "bg-white text-primary shadow-sm ring-1 ring-primary/10 dark:bg-slate-900" : "bg-transparent group-hover:bg-white dark:group-hover:bg-slate-800")}>
-                    <CONTROL_CENTER_ITEM.icon className="h-[17px] w-[17px]" />
-                  </span>
-                  {!collapsed && <span className="min-w-0 flex-1 truncate">{CONTROL_CENTER_ITEM.label}</span>}
-                  {!collapsed && pathname.startsWith(CONTROL_CENTER_ITEM.href) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
-                </Link>
-              </li>
-            )}
+
           </ul>
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter((item) => canSee(item.href));
