@@ -150,6 +150,8 @@ const requiredStatements = [
      pm."name", jsonb_build_object('paymentMethodId', pm."id", 'accountNumber', pm."account_number", 'legacyBackfill', true), o."created_at", o."updated_at"
    FROM "orders" o JOIN "payment_methods" pm ON pm."id" = o."payment_method_id" AND pm."type" = 'bank_transfer'
    WHERE NOT EXISTS (SELECT 1 FROM "payments" p WHERE p."order_id" = o."id" AND p."provider" = 'manual');`,
+  `CREATE INDEX IF NOT EXISTS "messages_deleted_at_idx" ON "messages" ("deleted_at");`,
+
 ];
 
 // One-time seed matching the static QUICK_NAV_* baseline in src/lib/navigation.ts,
