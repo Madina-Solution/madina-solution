@@ -5,6 +5,7 @@ import com.madinasolution.core.network.AuthApiResponse
 import com.madinasolution.core.network.AuthUser
 import com.madinasolution.core.network.LoginRequest
 import com.madinasolution.core.network.RegisterRequest
+import com.madinasolution.android.network.PersistentSessionCookieJar
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -12,6 +13,7 @@ import javax.inject.Inject
 class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val json: Json,
+    private val sessionCookieJar: PersistentSessionCookieJar,
 ) {
     suspend fun currentUser(): AuthUser? {
         val response = api.currentUser()
@@ -39,8 +41,16 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun logout() {
-        val response = api.logout()
-        if (!response.isSuccessful) throw AuthException(errorMessage(response.errorBody()?.string()))
+        try {
+            val response = api.logout()
+            if (!response.isSuccessful) {
+                throw AuthException(errorMessage(response.errorBody()?.string()))
+            }
+        } finally {
+            // A local logout must clear the device's only persisted session
+            // credential even when the request fails or Set-Cookie is absent.
+            sessionCookieJar.clear()
+        }
     }
 
     private fun errorMessage(payload: String?): String {
