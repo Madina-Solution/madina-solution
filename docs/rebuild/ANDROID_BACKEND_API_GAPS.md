@@ -16,7 +16,7 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Registration | `POST /api/auth/register` | Creates customer and session cookie | Backend exists; native cookie persistence missing |
 | Current identity | `GET /api/auth/me` | Reads current session cookie; returns user or null | Backend exists; native cookie persistence missing |
 | Logout | `POST /api/auth/logout` | Deletes browser session cookie | Backend exists; native cookie persistence missing |
-| Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token; provider field accepts `google` or `facebook`; creates session cookie | Does not meet the Google + GitHub target |
+| Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token, `email_verified`, and signed `firebase.sign_in_provider` claim for `google.com` or `github.com`; creates session cookie | Web UI/client and server route now target Google + GitHub; Firebase Console provider credentials and real sign-in smoke tests remain unverified |
 | Customer profile | `GET/PATCH /api/account/profile` | Session-scoped profile read/update | Existing; cookie auth required |
 | Customer addresses | `GET/POST /api/account/addresses` | Session-scoped list/create | Existing; cookie auth required |
 | Address update/delete | `PATCH/DELETE /api/account/addresses/{id}` | Owner-scoped update/delete | PATCH field whitelist has now been added and is CI-guarded |
@@ -47,17 +47,22 @@ A transitional alternative is a persistent encrypted OkHttp CookieJar that store
 
 Do not add checkout or customer account UI until one of these session strategies is implemented and verified through process death, app relaunch, expiry and logout tests.
 
-### B. Social identity providers do not match the product requirement
+### B. Google/GitHub social auth is implemented in source; provider configuration still needs verification
 
-The current web social-auth UI and Firebase exchange support Google and Facebook. The Firebase exchange route rejects a provider field other than `google` or `facebook`. The requested provider pair for Madina Solution is Google and GitHub.
+The current web social-auth UI and Firebase exchange now target Google and GitHub. The Firebase client uses `GoogleAuthProvider` and `GithubAuthProvider`; GitHub requests `user:email`. The server verifies the Firebase ID token signature, issuer, audience, authentication time, `email_verified`, and the signed `firebase.sign_in_provider` claim, then compares the verified provider with the requested provider. A client-supplied provider label by itself is not trusted.
+
+Operational configuration is not verified by source changes:
+- Enable GitHub as a Firebase Authentication provider and configure its OAuth Client ID/Secret.
+- Copy the exact callback URL shown by Firebase Console into the GitHub OAuth App. Do not guess the callback URL.
+- Confirm the Firebase authorized domains and Vercel environment variables.
+- Run real Google and GitHub sign-in tests against a non-production environment.
 
 Before native social sign-in:
-- Confirm whether GitHub should be a Firebase Auth provider or a separate OAuth flow.
-- Verify the provider identity on the server; do not trust a client-supplied provider label by itself.
+- Implement a native-compatible session contract (the current exchange sets a web HttpOnly cookie).
+- Test account-link conflict, revoked provider, changed email, unverified email and provider-unavailable cases.
 - Link identities only after the user proves control of the existing account.
-- Add account-link conflict, revoked-provider, email-change and provider-unavailable tests.
 
-Until that work lands, Android should not display a GitHub sign-in option that cannot complete.
+Android should not advertise native social sign-in until its session lifecycle and provider redirect/deep-link flow have been implemented and verified.
 
 ### C. Checkout discovery endpoints are missing
 
@@ -94,7 +99,7 @@ Before mobile cart implementation, define a single contract:
 ## 3. Recommended implementation order
 
 1. **Session contract:** decide cookie-jar transition vs mobile access/refresh tokens; implement the server contract and Android secure storage; verify relaunch, expiry and logout.
-2. **Identity provider alignment:** implement Google + GitHub consistently for web and Android with server-verified provider identity.
+2. **Identity provider alignment:** verify Firebase Console GitHub configuration and web sign-in; then implement native Google/GitHub redirect and session lifecycle for Android.
 3. **Public checkout options:** verify the new Retrofit contract through CI and the endpoint through deployed smoke tests; then build the customer UI.
 4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
 5. **Order idempotency:** make order creation safe under retry and concurrent requests.
