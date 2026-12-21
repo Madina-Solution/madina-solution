@@ -263,3 +263,16 @@ A second pass checked schema-aware, aggregate-only indicators on the staging bra
 - **Testimonials:** 77 rows have generic name and content markers, no avatars, and one repeated company/role/name identity across the set. The company label itself does not match the generic marker patterns or site name; its actual value was not inspected, so it remains an explicit review item before public preview access.
 
 **Conclusion:** The previously flagged non-empty address/order/media columns are not, by themselves, evidence of residual customer PII. Aggregate indicators now strongly suggest those audited fields are synthetic/staging placeholders. This is not a guarantee that every staging table, the repeated testimonial company label, local backing files, object-store credentials, or inherited provider credentials are safe. Continue to restrict Preview/Development access until those remaining items are reviewed. No data masking/update/delete was performed in this addendum.
+
+### Customer address API hardening — 2026-12-21
+
+- Code review found that `PATCH /api/account/addresses/{id}` previously spread the raw request body into the Drizzle update. That could allow fields outside the intended address form (including ownership-related fields) to be submitted.
+- The handler now uses a strict Zod whitelist for address fields, rejects empty/unknown payloads, writes only parsed values, and retains the authenticated-owner predicate in the SQL update.
+- Added `scripts/validate-api-security-contracts.mjs` and the `validate:api-security` npm script; Web CI runs this contract on pull requests.
+- This is a source-level regression guard, not a substitute for authenticated integration tests against an isolated staging instance.
+
+### Android backend integration review — 2026-12-21
+
+- Added `docs/rebuild/ANDROID_BACKEND_API_GAPS.md`, based on a route-by-route review of the current branch.
+- Confirmed mobile blockers include cookie-only web sessions with no Android CookieJar, Google/Facebook social auth instead of Google/GitHub, no public payment/shipping discovery endpoint, product-only cart validation, coupon limit/expiry/transaction gaps, missing order idempotency, and floating-point money transport.
+- These are implementation gates, not claims that Android currently supports checkout or account management.
