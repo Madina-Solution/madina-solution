@@ -293,3 +293,11 @@ A reversible SQL-level probe was executed only against Neon staging using the le
 4. Deleted the synthetic probe row at the end of the test.
 
 The staging table returned to zero rows after cleanup. This verifies the database state transition only; it does not replace authenticated browser/API E2E testing of the admin archive UI and audit event.
+
+
+### Public page density follow-up
+
+- Product catalogue first render now shows 12 cards, with a same-page **Tampilkan produk lainnya** action revealing another 12 at a time. Filters, search and sorting retain their URL contract; the grid component is keyed by the validated query parameters so changing filters/sort resets the reveal count without an effect-driven state update.
+- Services landing now presents four featured services and four compact browse-by-need panels (Design, Digital Printing, Advertising, Paket Bisnis). Individual route links remain available inside native disclosure panels rather than repeating full image cards below the featured list.
+- Homepage highlight counts have been reduced to 3 services, 4 products, 3 testimonials and 4 FAQs. The lower CTA no longer repeats the public statistics already shown in the Why Us section. Full catalogue/detail pages remain unchanged.
+- These UI changes are committed on the rebuild branch and guarded by the UI contract. Deployment/browser smoke verification is pending the latest successful Web CI and Vercel preview.
