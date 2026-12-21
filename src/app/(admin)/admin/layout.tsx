@@ -7,7 +7,7 @@ import { AdminShell } from "./admin-shell";
 import { getPublicSiteConfig } from "@/lib/site-config";
 import { db } from "@/db";
 import { messages } from "@/db/schema";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   const getUnreadMessagesCount = async () => {
     try {
-      const rows = await db.select({ value: count() }).from(messages).where(eq(messages.isRead, false));
+      const rows = await db.select({ value: count() }).from(messages).where(and(eq(messages.isRead, false), isNull(messages.deletedAt)));
       return rows[0]?.value ?? 0;
     } catch {
       return 0;
