@@ -18,7 +18,7 @@ export default function AdminFAQsPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [showForm, setShowForm] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [form, setForm] = React.useState({ question: "", answer: "", category: "", order: 0, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } });
+  const [form, setForm] = React.useState({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } });
   const [languageTab, setLanguageTab] = React.useState<"id" | "en">("id");
   const [isSaving, setIsSaving] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function AdminFAQsPage() {
       const url = editId ? `/api/admin/faqs/${editId}` : "/api/admin/faqs";
       const res = await fetch(url, { method: editId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json();
-      if (data.success) { toast({ type: "success", title: editId ? "FAQ diperbarui" : "FAQ dibuat" }); setShowForm(false); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, translations: { id: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); fetchData(); }
+      if (data.success) { toast({ type: "success", title: editId ? "FAQ diperbarui" : "FAQ dibuat" }); setShowForm(false); setEditId(null); setForm({ question: "", answer: "", category: "", order: 0, isActive: true, translations: { question: "", answer: "", category: "" }, en: { question: "", answer: "", category: "" } } }); fetchData(); }
       else toast({ type: "error", title: data.error?.message || "Gagal" });
     } catch { toast({ type: "error", title: "Terjadi kesalahan" }); }
     finally { setIsSaving(false); }
@@ -78,6 +78,7 @@ export default function AdminFAQsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label className="mb-1.5 block text-sm font-medium text-dark">Kategori</label><Input value={form.category} onChange={(e) => setForm(p => ({ ...p, category: e.target.value }))} placeholder="Umum" /></div>
               <div><label className="mb-1.5 block text-sm font-medium text-dark">Urutan</label><Input type="number" value={form.order} onChange={(e) => setForm(p => ({ ...p, order: parseInt(e.target.value) || 0 }))} /></div>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm(p => ({ ...p, isActive: e.target.checked }))} className="h-4 w-4 rounded border-dark-300 text-primary" /> Aktif di website</label>
             </div>
           </div>
           <div className="mt-4 flex gap-2"><Button onClick={handleSave} isLoading={isSaving}>Simpan</Button><Button variant="outline" onClick={() => setShowForm(false)}>Batal</Button></div>
@@ -90,9 +91,9 @@ export default function AdminFAQsPage() {
           <div className="divide-y divide-dark-50">
             {faqs.map((faq) => (
               <div key={faq.id} className="flex items-start justify-between gap-4 p-5">
-                <div className="flex-1"><p className="font-medium text-dark">{faq.question}</p><p className="mt-1 text-sm text-dark-500 line-clamp-2">{faq.answer}</p></div>
+                <div className="flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-medium text-dark">{faq.question}</p><Badge variant={faq.isActive ? "success" : "secondary"}>{faq.isActive ? "Aktif" : "Diarsipkan"}</Badge></div><p className="mt-1 text-sm text-dark-500 line-clamp-2">{faq.answer}</p></div>
                 <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon" onClick={() => { setEditId(faq.id); setForm({ question: faq.question, answer: faq.answer, category: faq.category || "", order: faq.order || 0, translations: { id: { question: faq.translations?.id?.question || faq.question, answer: faq.translations?.id?.answer || faq.answer, category: faq.translations?.id?.category || faq.category || "" }, en: { question: faq.translations?.en?.question || "", answer: faq.translations?.en?.answer || "", category: faq.translations?.en?.category || "" } } }); setShowForm(true); }}><Pencil className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" onClick={() => { setEditId(faq.id); setForm({ question: faq.question, answer: faq.answer, category: faq.category || "", order: faq.order || 0, isActive: faq.isActive, translations: { id: { question: faq.translations?.id?.question || faq.question, answer: faq.translations?.id?.answer || faq.answer, category: faq.translations?.id?.category || faq.category || "" }, en: { question: faq.translations?.en?.question || "", answer: faq.translations?.en?.answer || "", category: faq.translations?.en?.category || "" } } }); setShowForm(true); }}><Pencil className="h-4 w-4" /></Button>
                   <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(faq.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
                 </div>
               </div>
