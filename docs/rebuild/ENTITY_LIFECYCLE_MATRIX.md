@@ -56,3 +56,15 @@
 ## Release rule
 
 No bulk purge, schema destructive change, financial history deletion or production migration is included in this lifecycle slice. Run new schema and E2E checks only against the isolated sanitized staging branch, and promote only after review.
+
+
+### Staging database verification of message archive/restore
+
+A reversible SQL-level probe was executed only against Neon staging using the least-privilege `madina_staging_app` role:
+
+1. Inserted one synthetic message between the sanitized staging customer and manager accounts.
+2. Set `deleted_at` and verified it appeared in the archived customer-thread query (`archived_for_customer = 1`).
+3. Cleared `deleted_at` for the archived customer thread and verified the message returned to the active query (`active_after_restore = 1`).
+4. Deleted the synthetic probe row at the end of the test.
+
+The staging table returned to zero rows after cleanup. This verifies the database state transition only; it does not replace authenticated browser/API E2E testing of the admin archive UI and audit event.
