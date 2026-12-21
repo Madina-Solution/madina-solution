@@ -210,3 +210,25 @@ A change is complete only when:
 3. Verify a staging Neon branch and staging Vercel environment before touching application behavior.
 4. Correct the revenue metric only after the accounting definition is agreed and reconciled to payment/refund records.
 5. Begin with one narrow, testable order-workflow slice rather than changing every page at once.
+
+
+## 12. Staging and preview safety work completed (2026-12-21)
+
+The following setup was completed after the initial baseline audit. Production was not modified.
+
+- Neon child branch `staging-rebuild-2026-12` (`br-calm-firefly-az20ekss`) was created from production at a point-in-time snapshot.
+- The child branch was checked against the real database name `Madina Solution` and PostgreSQL 18 schema. It contains the same 51 public tables as the production snapshot.
+- Staging user identities were anonymized, password hashes and external identity mappings removed, customer addresses and order recipient details replaced with synthetic values, newsletter addresses masked, messages/notifications/reviews/leads/quotations and other personal text replaced, and media URLs replaced with a neutral placeholder. Payment method bank details and provider references were removed; live payment methods were disabled; outbox events were marked processed; AdSense was disabled and site contact/location settings replaced with test values.
+- Post-mask verification confirmed: 4/4 users masked and disabled; 3/3 addresses sanitized; 19/19 orders sanitized; 35/35 media references redacted; 77/77 testimonials anonymized; 5/5 payment methods disabled and bank fields removed; no password reset tokens or OAuth identity mappings remain; no unprocessed outbox events remain.
+- Neon role `madina_staging_app` was created with read/write privileges limited to the `Madina Solution` database and `public` schema. Vercel Preview/Development `DATABASE_URL` points to this role on the staging branch.
+- Vercel environment targets were separated: production `DATABASE_URL` is Production-only; the sanitized staging connection is used by Preview and Development. Non-production environments use a separate `SESSION_SECRET`, `PAYMENT_PROVIDER=manual`, and `EMAIL_PROVIDER=console`. Preview also uses the branch alias as `NEXT_PUBLIC_SITE_URL`.
+- Neon branch protection was attempted but the current account plan does not support protected branches. The staging branch is therefore **separate but not Neon-protected**. Do not treat it as access-controlled by Neon branch protection. Restrict console/project access and keep production release approval separate.
+- A dedicated static placeholder `public/staging-placeholder.svg` was added so redacted media does not refer to live customer files.
+
+### Remaining staging caveats
+
+1. Neon branch protection is unavailable on the current plan. Upgrade or an alternative access-control policy is needed before granting broad team access to this staging branch.
+2. Branch data initially inherited from production; masking was run before Vercel Preview/Development was pointed at it. Treat this branch as test-only and do not restore the raw parent snapshot into it.
+3. This is a cloned dataset with anonymization, not a fully synthetic seed dataset. New test fixtures must use synthetic identities and files only.
+4. Vercel's env variables are encrypted and their values were not printed. Their target scopes and keys were verified without decrypting secrets.
+5. Production DB and production environment variable values were not changed. No migrations, seeds or tests wrote to production.
