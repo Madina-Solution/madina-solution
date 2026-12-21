@@ -36,6 +36,19 @@ assert(
   }),
 );
 assert(
+  "Archived-message thread listing and restore require messages.manage and write audit history",
+  read("src/app/api/admin/messages/archived/route.ts").includes('hasPermission(session.role, "messages.manage")') &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("isNotNull(messages.deletedAt)") &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("limit(500)") &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("MESSAGE_THREAD_RESTORED"),
+);
+assert(
+  "Admin inbox exposes a grouped archive panel and conversation restore",
+  read("src/app/(admin)/admin/messages/page.tsx").includes("Arsip pesan") &&
+  read("src/app/(admin)/admin/messages/page.tsx").includes("handleRestoreArchived") &&
+  read("src/app/(admin)/admin/messages/page.tsx").includes("Pulihkan percakapan"),
+);
+assert(
   "Normal message queries and unread badge exclude archived records",
   read("src/app/api/account/messages/route.ts").includes("isNull(messages.deletedAt)") &&
   read("src/app/api/admin/messages/route.ts").includes("isNull(messages.deletedAt)") &&
