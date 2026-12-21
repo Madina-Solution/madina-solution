@@ -83,6 +83,42 @@ class EncryptedCartStore(context: Context) {
         preferences.edit().remove(CART_BLOB_KEY).commit()
     }
 
+    @Synchronized
+    fun loadOrderKey(): String? {
+        val encoded = preferences.getString(ORDER_KEY_BLOB_KEY, null) ?: return null
+        return runCatching {
+            val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
+            require(encrypted.size > GCM_IV_LENGTH)
+            val iv = encrypted.copyOfRange(0, GCM_IV_LENGTH)
+            val ciphertext = encrypted.copyOfRange(GCM_IV_LENGTH, encrypted.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            val value = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+            java.util.UUID.fromString(value)
+            value
+        }.getOrElse {
+            preferences.edit().remove(ORDER_KEY_BLOB_KEY).commit()
+            null
+        }
+    }
+
+    @Synchronized
+    fun saveOrderKey(value: String) {
+        java.util.UUID.fromString(value)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        check(preferences.edit().putString(ORDER_KEY_BLOB_KEY, encoded).commit()) {
+            "Unable to persist encrypted order idempotency key"
+        }
+    }
+
+    @Synchronized
+    fun clearOrderKey() {
+        preferences.edit().remove(ORDER_KEY_BLOB_KEY).commit()
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
@@ -111,6 +147,7 @@ class EncryptedCartStore(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "madina_secure_cart"
         const val CART_BLOB_KEY = "encrypted_cart_blob"
+        const val ORDER_KEY_BLOB_KEY = "encrypted_order_key_blob"
         const val KEY_ALIAS = "madina_solution_cart_key"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
