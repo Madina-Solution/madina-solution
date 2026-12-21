@@ -32,6 +32,8 @@ const homeFaq = read("src/components/home/faq.tsx");
 const homeCta = read("src/components/home/cta.tsx");
 assert("Homepage preview sections use compact item limits", homeServices.includes(".limit(3)") && homeProducts.includes(".limit(4)") && homeTestimonials.includes(".limit(3)") && homeFaq.includes(".limit(4)"));
 assert("Homepage CTA does not repeat the public statistics shown in Why Us", !homeCta.includes("getPublicStats") && !homeCta.includes("stats.products"));
+assert("Admin sidebar exposes one primary overview and keeps monitoring reachable from it", !adminShell.includes("CONTROL_CENTER_ITEM") && adminDashboard.includes('href="/admin/control-center"') && adminDashboard.includes("Aktivitas & pemantauan"));
+assert("Monitoring workspace is distinguished from the main operational queue overview", read("src/app/(admin)/admin/control-center/page.tsx").includes("Aktivitas dan pemantauan operasional"));
 const adminDashboard = read("src/app/(admin)/admin/page.tsx");
 assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
