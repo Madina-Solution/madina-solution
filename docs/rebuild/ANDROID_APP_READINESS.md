@@ -22,8 +22,10 @@ The current network layer now contains:
 - `CatalogApi`: `GET /api/v1/catalog` and `GET /api/v1/catalog/{kind}/{slug}`.
 - `CheckoutApi`: `GET /api/v1/checkout/options`, returning active payment/shipping methods and decimal-string shipping costs.
 - `OrdersApi`: `POST /api/orders`, requiring `Idempotency-Key`, with request/response DTOs and decimal-string order amounts.
+- `CartRepository`/`CartViewModel`: encrypted local cart restore/save, item quantity/remove operations, shipping/pickup selection, coupon preview and debounced `POST /api/v1/checkout/quote`.
+- `CartSheetContent` and `NativeConfigurator`: add configured product/service lines, display server quote totals and state that the quote is not price-locked.
 
-All APIs are registered through Hilt. `AuthApi` covers email/password login, registration, current identity and logout. `AccountSheetContent` is connected to `AuthViewModel` and provides a basic sign-in/register/account/logout flow. OkHttp uses a persistent cookie jar that stores only the `madina_session` cookie encrypted with AES-GCM and Android Keystore. Serialization tests cover auth, checkout options, product/service order payloads and decimal-string order responses. Cart, quote and checkout UI are still future work.
+All APIs are registered through Hilt. `AuthApi` covers email/password login, registration, current identity and logout. `AccountSheetContent` is connected to `AuthViewModel` and provides a basic sign-in/register/account/logout flow. OkHttp uses a persistent cookie jar that stores only the `madina_session` cookie encrypted with AES-GCM and Android Keystore. Serialization tests cover auth, checkout options, product/service order payloads and decimal-string order responses. Cart and quote UI are now implemented at a basic native level. Remaining work includes file upload, persistent checkout-attempt idempotency in the native flow, customer/address form, payment selection/initiation, order history/tracking and full authenticated device tests.
 
 The user can browse product/service cards, open item details and contact the business through WhatsApp or the website contact page. The app has light/dark theme support. The network client sets connection/read/call timeouts; the application manifest denies cleartext traffic, and the build configuration requires an HTTPS API origin.
 
