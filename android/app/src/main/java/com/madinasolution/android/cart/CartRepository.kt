@@ -5,12 +5,18 @@ import com.madinasolution.core.network.CheckoutOptionsResponse
 import com.madinasolution.core.network.CheckoutQuoteItemRequest
 import com.madinasolution.core.network.CheckoutQuoteRequest
 import com.madinasolution.core.network.CheckoutQuoteResponse
+import com.madinasolution.core.network.CreateOrderRequest
+import com.madinasolution.core.network.OrderCreationResponse
+import com.madinasolution.core.network.OrdersApi
+import java.util.UUID
+import retrofit2.Response
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class CartRepository @Inject constructor(
     private val checkoutApi: CheckoutApi,
+    private val ordersApi: OrdersApi,
     private val encryptedCartStore: EncryptedCartStore,
 ) {
     suspend fun loadCart(): List<CartItemDraft> = withContext(Dispatchers.IO) {
@@ -19,7 +25,26 @@ class CartRepository @Inject constructor(
 
     suspend fun saveCart(items: List<CartItemDraft>) = withContext(Dispatchers.IO) {
         encryptedCartStore.save(items)
+        if (items.isEmpty()) encryptedCartStore.clearOrderKey()
     }
+
+    suspend fun getOrCreateOrderKey(): String = withContext(Dispatchers.IO) {
+        encryptedCartStore.loadOrderKey() ?: UUID.randomUUID().toString().also(encryptedCartStore::saveOrderKey)
+    }
+
+    suspend fun clearOrderKey() = withContext(Dispatchers.IO) {
+        encryptedCartStore.clearOrderKey()
+    }
+
+    suspend fun clearCart() = withContext(Dispatchers.IO) {
+        encryptedCartStore.clear()
+        encryptedCartStore.clearOrderKey()
+    }
+
+    suspend fun createOrder(
+        idempotencyKey: String,
+        request: CreateOrderRequest,
+    ): Response<OrderCreationResponse> = ordersApi.createOrder(idempotencyKey, request)
 
     suspend fun loadCheckoutOptions(): CheckoutOptionsResponse =
         checkoutApi.getCheckoutOptions()
