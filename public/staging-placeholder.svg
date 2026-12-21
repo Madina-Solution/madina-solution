@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="title desc">
+  <title id="title">Staging asset placeholder</title>
+  <desc id="desc">Private production media has been redacted from this staging environment.</desc>
+  <rect width="640" height="400" rx="28" fill="#FFF7ED"/>
+  <rect x="218" y="98" width="204" height="148" rx="20" fill="#FCE6D5"/>
+  <path d="M246 210l43-47 32 33 25-26 42 48H246z" fill="#E8590C" opacity=".72"/>
+  <circle cx="287" cy="137" r="13" fill="#E8590C" opacity=".55"/>
+  <text x="320" y="294" text-anchor="middle" fill="#1A1A1A" font-family="Arial,sans-serif" font-size="20" font-weight="700">Staging media</text>
+  <text x="320" y="325" text-anchor="middle" fill="#7A6B62" font-family="Arial,sans-serif" font-size="14">Production uploads are redacted</text>
+</svg>
