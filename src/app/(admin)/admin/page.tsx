@@ -166,6 +166,13 @@ export default async function AdminDashboardPage() {
           <ShoppingCart className="h-4 w-4" />
           Buka pesanan
         </Link>
+        <Link
+          href="/admin/control-center"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-dark-200 bg-white px-4 text-sm font-bold text-dark-700 transition hover:border-primary/30 hover:text-primary dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+        >
+          Aktivitas & pemantauan
+          <ArrowRight className="h-4 w-4" />
+        </Link>
       </header>
 
       <section aria-label="Antrean pekerjaan" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
