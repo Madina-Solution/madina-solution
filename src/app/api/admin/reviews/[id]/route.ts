@@ -25,8 +25,9 @@ export async function DELETE(request: NextRequest, context: Ctx) {
     const session = await getSession();
     if (!session || !hasPermission(session.role, "content.delete")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(reviews).where(eq(reviews.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "REVIEW_DELETED", resource: "reviews", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal" } }, { status: 500 }); }
+    const [archived] = await db.update(reviews).set({ isApproved: false, updatedAt: new Date() }).where(eq(reviews.id, id)).returning({ id: reviews.id });
+    if (!archived) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Ulasan tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "REVIEW_UNPUBLISHED", resource: "reviews", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menarik ulasan" } }, { status: 500 }); }
 }
