@@ -62,6 +62,20 @@ assert(
   read("scripts/validate-db-schema.mjs").includes('["messages", "deleted_at"]'),
 );
 
+assert(
+  "Message archive list is restricted to message managers and groups by customer",
+  read("src/app/api/admin/messages/archived/route.ts").includes('hasPermission(session.role, "messages.manage")') &&
+  read("src/app/api/admin/messages/archived/route.ts").includes('sender?.role === "customer"') &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("threads: [...threads.values()]"),
+);
+assert(
+  "Whole archived conversation restore is permission-guarded and audited",
+  read("src/app/api/admin/messages/archived/route.ts").includes('method: "PATCH"') === false &&
+  read("src/app/api/admin/messages/archived/route.ts").includes('hasPermission(session.role, "messages.manage")') &&
+  read("src/app/api/admin/messages/archived/route.ts").includes("deletedAt: null") &&
+  read("src/app/api/admin/messages/archived/route.ts").includes('action: "MESSAGE_THREAD_RESTORED"') &&
+  read("src/app/(admin)/admin/messages/page.tsx").includes("Pulihkan percakapan"),
+);
 // Archive/restore controls must be reachable from the admin editing workflow.
 assert(
   "FAQs can be reactivated from the existing edit form",
