@@ -29,8 +29,11 @@ object NetworkModule {
     fun json(): Json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     @Provides @Singleton
-    fun sessionCookieJar(@ApplicationContext context: Context): CookieJar =
+    fun persistentSessionCookieJar(@ApplicationContext context: Context): PersistentSessionCookieJar =
         PersistentSessionCookieJar(context, BuildConfig.API_BASE_URL.toHttpUrl())
+
+    @Provides @Singleton
+    fun sessionCookieJar(cookieJar: PersistentSessionCookieJar): CookieJar = cookieJar
 
     @Provides @Singleton
     fun httpClient(cookieJar: CookieJar): OkHttpClient = OkHttpClient.Builder()
