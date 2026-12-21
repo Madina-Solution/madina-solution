@@ -10,7 +10,8 @@ on:
       - "next.config.ts"
       - "tsconfig.json"
       - "postcss.config.mjs"
-      - ".github/workflows/web-ci.yml"
+      - ".github/workflows/**"
+      - "docs/**"
   push:
     branches: [main, "rebuild/**"]
     paths:
