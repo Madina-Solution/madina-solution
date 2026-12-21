@@ -44,7 +44,7 @@ for (const marker of [
 ]) {
   if (!verifier.includes(marker)) errors.push(`firebase-server.ts: missing provider verification rule ${marker}`);
 }
-for (const marker of ["verifyFirebaseIdToken", "firebaseUid", "createSession", "identity.provider"]) {
+for (const marker of ["verifyFirebaseIdToken(idToken, provider, providerAccessToken)", "firebaseUid", "createSession", "identity.uid"]) {
   if (!server.includes(marker)) errors.push(`firebase auth route: missing ${marker}`);
 }
 if (errors.length) {
