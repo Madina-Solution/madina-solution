@@ -38,6 +38,7 @@ const required = [
   ["finance_transactions", "amount"],
   ["finance_transactions", "transaction_date"],
   ["finance_transactions", "payment_id"],
+  ["messages", "deleted_at"],
 ];
 
 // Derived from DATABASE_URL instead of `inet_server_host()`: on pooled/proxied
