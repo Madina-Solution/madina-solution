@@ -8,17 +8,17 @@ import { services } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 
 export async function Services() {
-  const items = await db.select().from(services).where(eq(services.isActive, true)).orderBy(desc(services.isFeatured), desc(services.createdAt)).limit(6);
+  const items = await db.select().from(services).where(eq(services.isActive, true)).orderBy(desc(services.isFeatured), desc(services.createdAt)).limit(3);
   if (!items.length) return null;
   return (
-    <section className="py-20 lg:py-28">
+    <section className="py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-6">
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">Layanan Kami</span>
           <h2 className="mt-3 text-3xl font-bold text-dark sm:text-4xl lg:text-5xl">Solusi Lengkap untuk <span className="text-gradient">Kebutuhan Bisnis</span></h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-dark-600">Layanan nyata dari database bisnis kami, lengkap dengan detail dan paket yang dapat dikelola dari dashboard.</p>
         </div>
-        <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <Link key={item.id} href={`/services/${item.slug}`}>
               <Card className="group h-full overflow-hidden border-transparent hover:border-primary/20">
