@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +89,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.madinasolution.android.account.AccountSheetContent
+import com.madinasolution.android.account.AuthViewModel
 import com.madinasolution.android.catalog.CatalogState
 import com.madinasolution.android.catalog.CatalogDetailState
 import com.madinasolution.android.catalog.CatalogViewModel
@@ -140,8 +143,12 @@ private fun MadinaTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
+private fun CatalogScreen(
+    viewModel: CatalogViewModel = hiltViewModel(),
+    authViewModel: AuthViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val accountState by authViewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
     val detailState by viewModel.detail.collectAsStateWithLifecycle()
@@ -151,6 +158,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     var selected by remember { mutableStateOf<CatalogItem?>(null) }
+    var showAccountSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -165,6 +173,12 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                     }
                 } },
                 actions = {
+                    IconButton(
+                        onClick = { selected = null; showAccountSheet = true },
+                        modifier = Modifier.semantics { contentDescription = "Akun pelanggan" },
+                    ) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                     IconButton(onClick = { openSupport(context, supportWhatsApp) }, modifier = Modifier.semantics { contentDescription = "Hubungi Madina Solution" }) {
                         Icon(Icons.Outlined.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
@@ -253,6 +267,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                 } else {
                     items(content.items, key = { "${it.kind}-${it.id}" }) { item ->
                         CatalogCard(item, onClick = {
+                            showAccountSheet = false
                             selected = item
                             viewModel.loadDetail(item)
                         })
@@ -278,6 +293,21 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
         }
         }
     }
+    if (showAccountSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAccountSheet = false; authViewModel.clearError() },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            AccountSheetContent(
+                state = accountState,
+                onLogin = authViewModel::login,
+                onRegister = authViewModel::register,
+                onLogout = authViewModel::logout,
+                onClearError = authViewModel::clearError,
+            )
+        }
+    }
+
     selected?.let { item ->
         ModalBottomSheet(
             onDismissRequest = { selected = null; viewModel.clearDetail() },
