@@ -65,7 +65,7 @@ The admin list routes remain restricted:
 - `GET /api/admin/payment-methods` requires `settings.read`.
 - `GET /api/admin/shipping-methods` requires `settings.read`.
 
-A separate public `GET /api/v1/checkout/options` endpoint has now been added on this branch. It returns only active payment/shipping methods, whitelists customer-facing fields, applies a rate limit and serializes shipping cost as a decimal string. The endpoint still requires current-head CI and a deployed smoke test before native checkout can rely on it. Bank account name/number/instructions are returned only because these fields are configured as customer-facing transfer instructions. Provider secrets, disabled methods and internal reconciliation fields are not selected.
+A separate public `GET /api/v1/checkout/options` endpoint has now been added on this branch. It returns only active payment/shipping methods, whitelists customer-facing fields, applies a rate limit and serializes shipping cost as a decimal string. Android now has a Retrofit `CheckoutApi`, DTOs and serialization tests for this response. The endpoint still requires current-head CI and a deployed smoke test before native checkout can rely on it. Bank account name/number/instructions are returned only because these fields are configured as customer-facing transfer instructions. Provider secrets, disabled methods and internal reconciliation fields are not selected.
 
 ### D. Cart and coupon contracts need correction
 
@@ -95,7 +95,7 @@ Before mobile cart implementation, define a single contract:
 
 1. **Session contract:** decide cookie-jar transition vs mobile access/refresh tokens; implement the server contract and Android secure storage; verify relaunch, expiry and logout.
 2. **Identity provider alignment:** implement Google + GitHub consistently for web and Android with server-verified provider identity.
-3. **Public checkout options:** verify the new active-method endpoint through CI and deployed smoke tests; keep its response schema versioned.
+3. **Public checkout options:** verify the new Retrofit contract through CI and the endpoint through deployed smoke tests; then build the customer UI.
 4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
 5. **Order idempotency:** make order creation safe under retry and concurrent requests.
 6. **Android account:** profile, addresses, order list and order detail.
