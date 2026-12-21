@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Banknote, Check, ChevronRight, Headset, Loader2, MessageSquare, Pencil, Search, Send, Trash, Trash2, UserCircle, X } from "lucide-react";
+import { Archive, ArrowLeft, Banknote, Check, ChevronRight, Headset, Loader2, MessageSquare, Pencil, Search, Send, Trash, Trash2, UserCircle, X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,16 @@ type ThreadMsg = {
   createdAt: string;
   orderId: string | null;
   orderNumber: string | null;
+};
+
+type ArchivedMessage = {
+  id: string;
+  senderName: string;
+  receiverName: string;
+  content: string;
+  createdAt: string;
+  deletedAt: string | null;
+  orderId: string | null;
 };
 
 type CustomerOrder = { id: string; orderNumber: string; total: string; paymentStatus: string; status: string; createdAt: string };
@@ -71,6 +81,10 @@ export default function AdminMessagesPage() {
   const [isDeletingMsg, setIsDeletingMsg] = React.useState(false);
   const [confirmClearThread, setConfirmClearThread] = React.useState(false);
   const [isClearingThread, setIsClearingThread] = React.useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = React.useState(false);
+  const [archivedMessages, setArchivedMessages] = React.useState<ArchivedMessage[]>([]);
+  const [isLoadingArchive, setIsLoadingArchive] = React.useState(false);
+  const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [unreadOnly, setUnreadOnly] = React.useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = React.useState(false);
@@ -86,6 +100,20 @@ export default function AdminMessagesPage() {
     } catch {
       if (!silent) toast({ type: "error", title: "Gagal memuat daftar percakapan" });
     } finally { if (!silent) setIsLoadingList(false); }
+  }, [toast]);
+
+  const fetchArchivedMessages = React.useCallback(async () => {
+    setIsLoadingArchive(true);
+    try {
+      const response = await fetch("/api/admin/messages/archived", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memuat arsip pesan");
+      setArchivedMessages(data.items || []);
+    } catch (error) {
+      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memuat arsip pesan" });
+    } finally {
+      setIsLoadingArchive(false);
+    }
   }, [toast]);
 
   const fetchThread = React.useCallback(async (customerId: string, silent = false) => {
@@ -183,6 +211,26 @@ export default function AdminMessagesPage() {
     } catch (error) { toast({ type: "error", title: error instanceof Error ? error.message : "Gagal menghapus pesan" }); }
     finally { setIsDeletingMsg(false); setDeleteTarget(null); }
   };
+  const handleRestoreArchived = async (id: string) => {
+    setRestoringId(id);
+    try {
+      const response = await fetch(`/api/admin/messages/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restore: true }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memulihkan pesan");
+      setArchivedMessages((current) => current.filter((message) => message.id !== id));
+      void fetchConversations(true);
+      toast({ type: "success", title: "Pesan dipulihkan" });
+    } catch (error) {
+      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memulihkan pesan" });
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
   const handleClearThread = async () => {
     if (!selected) return; setIsClearingThread(true);
     try {
@@ -201,8 +249,48 @@ export default function AdminMessagesPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-black uppercase tracking-[0.18em] text-primary">Customer Communication</p><h1 className="mt-1 text-2xl font-black tracking-tight text-dark dark:text-white">Pesan</h1><p className="mt-1 text-sm text-dark-500 dark:text-slate-400">Pusat komunikasi pelanggan dengan konteks akun, pesanan, dan keuangan.</p></div>
-        <div className="rounded-2xl border border-dark-100 bg-white px-4 py-3 text-xs font-semibold text-dark-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"><span className="font-black text-dark dark:text-white">{conversations.length}</span> percakapan · refresh otomatis</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="rounded-2xl border border-dark-100 bg-white px-4 py-3 text-xs font-semibold text-dark-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"><span className="font-black text-dark dark:text-white">{conversations.length}</span> percakapan · refresh otomatis</div>
+          <button type="button" onClick={() => { const next = !isArchiveOpen; setIsArchiveOpen(next); if (next) void fetchArchivedMessages(); }} className={cn("inline-flex items-center gap-2 rounded-xl border px-3.5 py-3 text-xs font-bold transition", isArchiveOpen ? "border-primary bg-primary/10 text-primary" : "border-dark-100 bg-white text-dark-600 hover:border-primary/30 hover:text-primary dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300")}>
+            <Archive className="h-4 w-4" /> {isArchiveOpen ? "Tutup arsip" : "Arsip pesan"}
+          </button>
+        </div>
       </header>
+
+      {isArchiveOpen && (
+        <section className="overflow-hidden rounded-2xl border border-dark-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-100 px-4 py-3 dark:border-slate-800">
+            <div>
+              <h2 className="text-sm font-black text-dark dark:text-white">Arsip pesan</h2>
+              <p className="mt-0.5 text-xs text-dark-500 dark:text-slate-400">Maksimal 100 pesan terakhir yang diarsipkan. Pulihkan untuk mengembalikannya ke inbox aktif.</p>
+            </div>
+            <button type="button" onClick={() => void fetchArchivedMessages()} disabled={isLoadingArchive} className="rounded-lg border border-dark-200 px-3 py-2 text-xs font-bold text-dark-600 hover:border-primary/30 hover:text-primary disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
+              {isLoadingArchive ? "Memuat…" : "Muat ulang"}
+            </button>
+          </div>
+          {isLoadingArchive ? (
+            <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+          ) : archivedMessages.length === 0 ? (
+            <div className="px-5 py-10 text-center text-sm text-dark-500 dark:text-slate-400">Tidak ada pesan yang diarsipkan.</div>
+          ) : (
+            <div className="divide-y divide-dark-100 dark:divide-slate-800">
+              {archivedMessages.map((message) => (
+                <div key={message.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-dark-800 dark:text-slate-100">{message.senderName} <span className="font-normal text-dark-400">→</span> {message.receiverName}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-dark-600 dark:text-slate-300">{message.content}</p>
+                    <p className="mt-1 text-[10px] text-dark-400">Dikirim {formatDate(message.createdAt)} · Diarsipkan {message.deletedAt ? formatDate(message.deletedAt) : "—"}</p>
+                  </div>
+                  <button type="button" onClick={() => void handleRestoreArchived(message.id)} disabled={restoringId === message.id} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs font-bold text-primary transition hover:bg-primary/10 disabled:opacity-50">
+                    {restoringId === message.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
+                    Pulihkan
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid overflow-hidden rounded-[26px] border border-dark-100 bg-white shadow-[0_18px_55px_rgba(15,23,42,.06)] dark:border-slate-800 dark:bg-slate-950 lg:grid-cols-[320px_minmax(0,1fr)_290px]" style={{ minHeight: "calc(100vh - 265px)" }}>
         <aside className={cn("flex-col border-dark-100 dark:border-slate-800 lg:flex lg:border-r", selected ? "hidden lg:flex" : "flex")}>
