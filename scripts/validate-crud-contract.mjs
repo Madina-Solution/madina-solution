@@ -48,9 +48,9 @@ assert(
 );
 assert(
   "Finance and order records do not expose admin hard-delete handlers",
-  !/export\\s+async\\s+function\\s+DELETE\\b/.test(read("src/app/api/admin/finance/[id]/route.ts")) &&
-  !/export\\s+async\\s+function\\s+DELETE\\b/.test(read("src/app/api/admin/users/[id]/route.ts")) &&
-  !/db\\.delete\\(orders\\)/.test(read("src/app/api/admin/orders/[id]/status/route.ts")),
+  !/export\s+async\s+function\s+DELETE\\b/.test(read("src/app/api/admin/finance/[id]/route.ts")) &&
+  !/export\s+async\s+function\s+DELETE\\b/.test(read("src/app/api/admin/users/[id]/route.ts")) &&
+  !/db\.delete\(orders\)/.test(read("src/app/api/admin/orders/[id]/status/route.ts")),
 );
 assert(
   "Admin UI describes content and method deletion as archive/deactivation",
@@ -62,5 +62,5 @@ assert(
 
 const failed = checks.filter(([, ok]) => !ok);
 for (const [label, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
-console.log(`\\nCRUD safety contract: ${checks.length - failed.length}/${checks.length} passed`);
+console.log(`\nCRUD safety contract: ${checks.length - failed.length}/${checks.length} passed`);
 if (failed.length) process.exit(1);
