@@ -92,13 +92,13 @@ assert(
   read("src/app/(admin)/admin/testimonials/page.tsx").includes("Diarsipkan"),
 );
 assert(
-assert(
   "Review moderation API accepts only a validated approval flag",
   read("src/app/api/admin/reviews/[id]/route.ts").includes("reviewModerationSchema.safeParse(body)") &&
   read("src/app/api/admin/reviews/[id]/route.ts").includes(".strict()") &&
   read("src/app/api/admin/reviews/[id]/route.ts").includes("isApproved: parsed.data.isApproved") &&
   !read("src/app/api/admin/reviews/[id]/route.ts").includes("set({ ...body"),
 );
+assert(
   "Review moderation supports re-approval after unpublishing",
   read("src/app/api/admin/reviews/[id]/route.ts").includes("isApproved") &&
   read("src/app/(admin)/admin/reviews/page.tsx").includes("handleModerate(r.id, true)"),
