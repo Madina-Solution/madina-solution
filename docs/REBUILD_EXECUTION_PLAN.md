@@ -249,3 +249,17 @@ This section supersedes earlier Phase 0 statements where the connected services 
 ### Release decision
 
 Keep PR #5 in draft. Do not merge, promote production, or open broad preview access until staging data sanitization is completed and verified, repository secret-history review is complete, and authenticated browser tests pass.
+
+#### Aggregate-only privacy verification addendum — 2026-12-21
+
+A second pass checked schema-aware, aggregate-only indicators on the staging branch. No raw names, email addresses, phone numbers, street addresses, file paths, or message contents were selected or printed.
+
+- **Users:** 4 rows; names and emails match generic test/demo markers; phone fields are empty; password hashes are empty. Earlier checks also found no external auth identities or password-reset tokens.
+- **Addresses and orders:** 3 address rows have generic markers across recipient/location fields. Their phone values match the staging site's public contact setting. 19 orders have generic guest-name/email/shipping-snapshot markers; guest phone and WhatsApp values match the same public contact setting. Customer notes, admin notes and payment-proof references are empty.
+- **Media and design files:** 35 media rows use the local provider and `staging_asset` purpose, with private visibility, staging/placeholder URL markers, staging storage-key markers, generic original-filename prefixes, empty metadata and no user/order/revision links. URLs are not absolute HTTP(S) URLs. The local backing files were not inspected. `design_revisions` is empty; all 19 order items have empty design-file arrays, notes and configuration.
+- **Messages and reviews:** messages, reviews, article feedback, sales leads and quotations are empty. Seven notifications have generic markers in both title and message fields and are linked only to fixture user/order IDs.
+- **Shipping and finance metadata:** 19 shipment rows have no tracking number, tracking URL or notes. 19 invoices have no notes or metadata. Nine payment rows have no provider payment ID or metadata; two carry successful status, so financial records must not be deleted merely to simplify staging. Two finance transaction rows have descriptions and no notes.
+- **Subscribers and settings:** 3 subscriber rows have generic email markers and are all inactive. Staging contact settings for site email, address, phone and WhatsApp all match generic test/staging markers.
+- **Testimonials:** 77 rows have generic name and content markers, no avatars, and one repeated company/role/name identity across the set. The company label itself does not match the generic marker patterns or site name; its actual value was not inspected, so it remains an explicit review item before public preview access.
+
+**Conclusion:** The previously flagged non-empty address/order/media columns are not, by themselves, evidence of residual customer PII. Aggregate indicators now strongly suggest those audited fields are synthetic/staging placeholders. This is not a guarantee that every staging table, the repeated testimonial company label, local backing files, object-store credentials, or inherited provider credentials are safe. Continue to restrict Preview/Development access until those remaining items are reviewed. No data masking/update/delete was performed in this addendum.
