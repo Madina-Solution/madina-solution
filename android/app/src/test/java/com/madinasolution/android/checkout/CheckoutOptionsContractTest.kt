@@ -1,7 +1,13 @@
 package com.madinasolution.android.checkout
 
 import com.madinasolution.core.network.CheckoutOptionsResponse
+import com.madinasolution.core.network.OrderCreationResponse
+import com.madinasolution.core.network.CreateOrderRequest
+import com.madinasolution.core.network.OrderAddressRequest
+import com.madinasolution.core.network.OrderCustomerRequest
+import com.madinasolution.core.network.OrderItemRequest
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,6 +54,48 @@ class CheckoutOptionsContractTest {
         assertEquals("15000.00", response.shippingMethods.single().cost)
         assertEquals(2, response.shippingMethods.single().estimatedDaysMin)
         assertEquals(4, response.shippingMethods.single().estimatedDaysMax)
+    }
+
+    @Test
+    fun orderResponsePreservesDecimalMoneyStrings() {
+        val response = json.decodeFromString<OrderCreationResponse>("""
+            {
+              "success": true,
+              "order": {
+                "id": "order-1",
+                "orderNumber": "MS-2026-000001",
+                "status": "pending",
+                "total": "12500.50",
+                "shippingCost": "1500.00",
+                "createdAt": "2026-12-21T10:00:00.000Z"
+              },
+              "paymentMethod": null
+            }
+        """.trimIndent())
+
+        assertEquals("12500.50", response.order?.total)
+        assertEquals("1500.00", response.order?.shippingCost)
+    }
+
+    @Test
+    fun orderRequestSerializesProductServiceAndCouponFields() {
+        val request = CreateOrderRequest(
+            customer = OrderCustomerRequest("Customer Test", "customer@example.test", "081234567890"),
+            address = OrderAddressRequest("Customer Test", "081234567890", "Jalan Uji 1", "Temanggung", "Jawa Tengah"),
+            deliveryMethod = "delivery",
+            paymentMethodId = "payment-1",
+            shippingMethodId = "shipping-1",
+            items = listOf(
+                OrderItemRequest(productId = "product-1", quantity = 2),
+                OrderItemRequest(serviceId = "service-1", quantity = 1, selectedOptions = mapOf("size" to "A4")),
+            ),
+            couponCode = "HEMAT10",
+        )
+        val encoded = json.encodeToString(request)
+
+        assertTrue(encoded.contains("\"productId\":\"product-1\""))
+        assertTrue(encoded.contains("\"serviceId\":\"service-1\""))
+        assertTrue(encoded.contains("\"couponCode\":\"HEMAT10\""))
     }
 
     @Test
