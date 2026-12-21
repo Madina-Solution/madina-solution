@@ -26,6 +26,8 @@ assert("Notifications remain reachable from the account header", accountLayout.i
 const adminDashboard = read("src/app/(admin)/admin/page.tsx");
 assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
 assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
+const productGrid = read("src/app/(public)/products/product-grid.tsx");
+assert("Product catalogue progressively reveals 12 items without route navigation", productGrid.includes("INITIAL_PRODUCT_COUNT = 12") && productGrid.includes("PRODUCT_REVEAL_STEP = 12") && productGrid.includes("visibleProducts.map") && productGrid.includes("Tampilkan produk lainnya"));
 assert('Admin shell renders shared branding logo', adminShell.includes('siteLogo') && (adminShell.includes('BrandMark') || adminShell.includes('SiteImage')));
 assert('Admin sidebar hides visual scrollbar while retaining overflow', adminShell.includes('overflow-y-auto') && adminShell.includes('scrollbar-hide'));
 assert('Proxy enforces route-level admin permissions', proxy.includes('getAdminRoutePermission') && proxy.includes('hasPermission'));
