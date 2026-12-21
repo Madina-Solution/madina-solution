@@ -1,0 +1,117 @@
+# Android Backend Integration — Verified API Matrix
+
+**Review snapshot:** branch `rebuild/phase-0-quality-gates`  
+**Review date:** 2026-12-21  
+**Purpose:** prevent the Android application from implementing flows that the backend does not yet support safely.
+
+This is a source-code review of the current rebuild branch. It is not a live API contract test against a deployed environment. Endpoints below are derived from the route handlers and session implementation in this repository.
+
+## 1. Existing customer-facing API surface
+
+| Capability | Current endpoint | Current behavior | Android readiness |
+|---|---|---|---|
+| Public catalogue | `GET /api/v1/catalog` | Read-only product/service list, query, kind, page and page size | Used by current Android MVP |
+| Catalogue detail | `GET /api/v1/catalog/{kind}/{slug}` | Read-only product/service detail | Used by current Android MVP |
+| Login | `POST /api/auth/login` | Email/password; creates `madina_session` cookie | Backend exists; native cookie persistence missing |
+| Registration | `POST /api/auth/register` | Creates customer and session cookie | Backend exists; native cookie persistence missing |
+| Current identity | `GET /api/auth/me` | Reads current session cookie; returns user or null | Backend exists; native cookie persistence missing |
+| Logout | `POST /api/auth/logout` | Deletes browser session cookie | Backend exists; native cookie persistence missing |
+| Social auth exchange | `POST /api/auth/firebase` | Verifies Firebase ID token; provider field accepts `google` or `facebook`; creates session cookie | Does not meet the Google + GitHub target |
+| Customer profile | `GET/PATCH /api/account/profile` | Session-scoped profile read/update | Existing; cookie auth required |
+| Customer addresses | `GET/POST /api/account/addresses` | Session-scoped list/create | Existing; cookie auth required |
+| Address update/delete | `PATCH/DELETE /api/account/addresses/{id}` | Owner-scoped update/delete | PATCH field whitelist has now been added and is CI-guarded |
+| Customer order list | `GET /api/account/orders` | Session-scoped order list and summary items | Existing; cookie auth required |
+| Customer order detail | `GET /api/account/orders/{id}` | Owner check, items, status history, revisions, and eligible downloadable files | Existing; cookie auth required |
+| Order creation | `POST /api/orders` | Server reads product/service, options, payment and shipping method, then calculates totals and creates the order | Backend exists; needs idempotency and coupon-integrity fixes |
+| Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; cookie auth required |
+| Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; account upload required |
+| Public navigation | `GET /api/navigation` | Public navigation data | Optional for Android; native app may use a smaller native navigation model |
+
+## 2. Verified integration blockers
+
+### A. Native session handling is not implemented
+
+The backend `createSession()` signs a seven-day HS256 JWT and sets it as the HttpOnly `madina_session` cookie. The current Android OkHttp client is created without an explicit `CookieJar`, so it uses the default no-cookie behavior. Login/register/Firebase exchange may succeed at HTTP level, but the Android client will not automatically retain the returned session cookie for subsequent account and checkout requests.
+
+**Required decision before account implementation:**
+
+Preferred long-term design is a dedicated mobile session contract:
+- Short-lived access token, explicit audience and issuer, customer-only scope, and a clear expiry.
+- Opaque refresh token stored hashed on the server, tied to a device/session record, rotated on use, and revocable on logout or account security events.
+- Rate-limited refresh and login endpoints; no long-lived access token in logs or crash reports.
+- Android stores refresh credentials using Android Keystore-backed encrypted storage; access tokens remain in memory where practical.
+- Backend authorization accepts mobile bearer access tokens without weakening existing web cookie checks.
+
+A transitional alternative is a persistent encrypted OkHttp CookieJar that stores only the allow-listed `madina_session` cookie. This reuses the current seven-day stateless session and offers weaker revocation semantics. Do not implement a plain-text SharedPreferences cookie store.
+
+Do not add checkout or customer account UI until one of these session strategies is implemented and verified through process death, app relaunch, expiry and logout tests.
+
+### B. Social identity providers do not match the product requirement
+
+The current web social-auth UI and Firebase exchange support Google and Facebook. The Firebase exchange route rejects a provider field other than `google` or `facebook`. The requested provider pair for Madina Solution is Google and GitHub.
+
+Before native social sign-in:
+- Confirm whether GitHub should be a Firebase Auth provider or a separate OAuth flow.
+- Verify the provider identity on the server; do not trust a client-supplied provider label by itself.
+- Link identities only after the user proves control of the existing account.
+- Add account-link conflict, revoked-provider, email-change and provider-unavailable tests.
+
+Until that work lands, Android should not display a GitHub sign-in option that cannot complete.
+
+### C. Checkout discovery endpoints are missing
+
+The only payment-method and shipping-method list routes found in the current API tree are admin routes:
+- `GET /api/admin/payment-methods` requires `settings.read`.
+- `GET /api/admin/shipping-methods` requires `settings.read`.
+
+There is no public customer endpoint in the current API tree for listing active payment methods or delivery methods. The order-creation handler requires `paymentMethodId` and, for delivery, `shippingMethodId`.
+
+**Required backend addition:** a read-only public endpoint such as `GET /api/v1/checkout/options` that returns only active, customer-safe payment and shipping options. Bank account name/number/instructions may be returned only where intentionally configured as public customer payment instructions. Never expose admin-only settings, provider secrets, disabled methods or internal reconciliation fields.
+
+### D. Cart and coupon contracts need correction
+
+- `POST /api/cart/validate` currently accepts product IDs only. It does not accept service IDs, although `POST /api/orders` supports both products and services.
+- `POST /api/cart/coupon` receives a client-supplied subtotal. Its response must be treated as a UI estimate, never as an authoritative discount.
+- The order handler independently calculates price and discount, which is the right trust boundary, but the current coupon path checks only that the coupon is active before applying it. It does not consistently enforce expiry, minimum purchase and usage limit at order creation.
+- Coupon usage is incremented before the order transaction. A failed order transaction may consume a coupon use without creating the order; concurrent checkouts can also race on usage limits.
+
+**Required before production checkout:** one shared server-side cart/quote calculator for product and service items; authoritative coupon rules; and an atomic coupon usage reservation/update inside the same transaction as order creation.
+
+### E. Order creation needs idempotency
+
+`POST /api/orders` has no idempotency-key contract. A user retry after a slow response or dropped connection can create more than one order. Mobile networks make this failure mode common.
+
+**Required before mobile checkout:** accept a bounded `Idempotency-Key` per customer/guest checkout attempt, store the result against a unique key and payload fingerprint, and return the original order result for an exact retry. Reject reuse with a different payload. Ensure order and payment creation cannot be duplicated by retrying a request.
+
+### F. Money values need a stable transport representation
+
+Current APIs convert database decimal values to JavaScript `Number`; Android models use Kotlin `Double`. This is not an appropriate foundation for authoritative cart totals or payment amount comparison.
+
+Before mobile cart implementation, define a single contract:
+- Prefer decimal strings for IDR amounts at API boundaries, or integer rupiah units if the business formally enforces whole-rupiah precision.
+- Do not use floating-point arithmetic to calculate or compare payable totals.
+- The server remains the pricing authority; Android only renders the quote returned by the server.
+
+## 3. Recommended implementation order
+
+1. **Session contract:** decide cookie-jar transition vs mobile access/refresh tokens; implement the server contract and Android secure storage; verify relaunch, expiry and logout.
+2. **Identity provider alignment:** implement Google + GitHub consistently for web and Android with server-verified provider identity.
+3. **Public checkout options:** expose active customer-safe payment/shipping methods and a stable API schema.
+4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
+5. **Order idempotency:** make order creation safe under retry and concurrent requests.
+6. **Android account:** profile, addresses, order list and order detail.
+7. **Android checkout:** cart, quote, shipping, payment handoff and payment status.
+8. **Notifications and post-order:** order timeline, revisions, approved downloads and push notifications after their server contracts are verified.
+
+## 4. Security and test requirements
+
+- Every account/order/file endpoint must check session identity and resource ownership server-side.
+- Never trust a client-supplied user ID, role, product price, service price, shipping cost, discount, payment status or order status.
+- Upload references must belong to the current customer and permitted purpose.
+- Payment secrets and webhook credentials remain server-side.
+- Add contract tests for 401/403/404, expired sessions, revoked sessions, repeated request, mismatched idempotency payload, invalid option IDs, disabled methods, expired coupons, usage exhaustion and price changes between quote and order submission.
+- Use isolated staging only for authenticated end-to-end tests. No production credentials in PR CI.
+
+## 5. Release boundary
+
+Passing current Android CI verifies the catalogue MVP build, tests and lint; it does not mean the account/checkout features are complete. The app remains a public catalogue/contact MVP until the above gates are implemented and tested. Do not promote this build as a full e-commerce Android app or publish it to Google Play as a completed shopping application.
