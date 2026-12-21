@@ -233,7 +233,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
       setOrderResult({
         orderId: result.order.id,
         orderNumber: result.order.orderNumber,
-        total: result.order.total,
+        total: Number(result.order.total),
         paymentMethod: result.paymentMethod || null,
       });
       setStep("success");
