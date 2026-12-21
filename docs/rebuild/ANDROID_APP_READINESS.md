@@ -54,7 +54,7 @@ For source snapshot `dd2e3b8`, the observed Android CI run completed successfull
 
 The release workflow accepts a semantic version tag (`vMAJOR.MINOR.PATCH`) or a manual approved ref. It requires upload-keystore secrets, runs tests and lint, builds a signed release APK and AAB, validates signatures/application ID, calculates SHA-256 checksums, and creates a GitHub Release.
 
-**The workflow currently stops at GitHub Releases. It does not upload the AAB to Google Play Console or promote a Play track.** The `google-play-release` GitHub Environment name is referenced, but its required reviewers and protection rules have not been verified. Google Play publishing credentials and a Play upload step are not present in the inspected workflow.
+**The workflow currently stops at GitHub Releases. It does not upload the AAB to Google Play Console or promote a Play track.** A source guard has been added: the release tag must use the canonical semantic-version format, resolve to a commit, and that commit must already be reachable from `origin/main`. This blocks release tags pointing at unmerged feature-branch commits. The `google-play-release` GitHub Environment name is referenced, but its required reviewers and protection rules have not been verified. Google Play publishing credentials and a Play upload step are not present in the inspected workflow.
 
 ## 4. Target architecture
 
