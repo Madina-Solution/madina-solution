@@ -9,6 +9,7 @@ export type FirebaseIdentity = {
   email: string;
   name: string;
   picture: string | null;
+  provider: "google.com" | "github.com";
 };
 
 export async function verifyFirebaseIdToken(idToken: string): Promise<FirebaseIdentity> {
@@ -31,7 +32,13 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<FirebaseId
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
   const name = typeof payload.name === "string" && payload.name.trim() ? payload.name : email.split("@")[0] || "Customer";
   const picture = typeof payload.picture === "string" ? payload.picture : null;
+  const firebaseClaims = payload.firebase as { sign_in_provider?: unknown } | undefined;
+  const provider = firebaseClaims?.sign_in_provider;
   if (!email) throw new Error("Akun Firebase tidak memiliki email");
+  if (payload.email_verified !== true) throw new Error("Email provider belum diverifikasi");
+  if (provider !== "google.com" && provider !== "github.com") {
+    throw new Error("Firebase provider tidak diizinkan");
+  }
 
-  return { uid: payload.sub, email, name, picture };
+  return { uid: payload.sub, email, name, picture, provider };
 }
