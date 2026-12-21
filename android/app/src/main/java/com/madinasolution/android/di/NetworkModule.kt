@@ -4,6 +4,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import android.content.Context
 import com.madinasolution.android.BuildConfig
 import com.madinasolution.android.network.PersistentSessionCookieJar
+import com.madinasolution.core.network.AuthApi
 import com.madinasolution.core.network.CatalogApi
 import com.madinasolution.core.network.CheckoutApi
 import com.madinasolution.core.network.OrdersApi
@@ -38,6 +39,14 @@ object NetworkModule {
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
+
+    @Provides @Singleton
+    fun authApi(client: OkHttpClient, json: Json): AuthApi = Retrofit.Builder()
+        .baseUrl(BuildConfig.API_BASE_URL.trimEnd('/') + "/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(AuthApi::class.java)
 
     @Provides @Singleton
     fun catalogApi(client: OkHttpClient, json: Json): CatalogApi = Retrofit.Builder()
