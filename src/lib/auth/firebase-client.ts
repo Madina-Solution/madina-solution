@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from "firebase/app";
 import {
-  FacebookAuthProvider,
+  GithubAuthProvider,
   GoogleAuthProvider,
   getAuth,
   signInWithPopup,
@@ -31,12 +31,14 @@ function getFirebaseAuth() {
   return getAuth(app);
 }
 
-export async function signInWithSocialProvider(providerName: "google" | "facebook") {
+export async function signInWithSocialProvider(providerName: "google" | "github") {
   const auth = getFirebaseAuth();
-  const provider = providerName === "google" ? new GoogleAuthProvider() : new FacebookAuthProvider();
+  const provider = providerName === "google" ? new GoogleAuthProvider() : new GithubAuthProvider();
 
   if (providerName === "google") {
     provider.setCustomParameters({ prompt: "select_account" });
+  } else {
+    provider.addScope("user:email");
   }
 
   const result = await signInWithPopup(auth, provider);
