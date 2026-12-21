@@ -18,6 +18,9 @@ assert('Public layout consumes the same site config', publicLayout.includes('get
 assert('Admin layout requires explicit admin.access', adminLayout.includes('hasAnyPermission(session.role, ["admin.access"])'));
 assert('Admin shell uses the centralized admin.access permission instead of a duplicate role allow-list', !adminShell.includes('ADMIN_ROLES') && adminShell.includes('hasPermission(user.role, "admin.access")'));
 assert('Admin navigation uses concise Indonesian workspaces', ['Penjualan', 'Katalog & Konten', 'Studio & Produksi', 'Keuangan', 'Sistem & Pengaturan'].every((label) => adminShell.includes(`label: "${label}"`)));
+const adminDashboard = read("src/app/(admin)/admin/page.tsx");
+assert("Admin dashboard is action-first and grouped around operational queues", adminDashboard.includes("Antrean pekerjaan") && adminDashboard.includes("Pesanan terbaru") && adminDashboard.includes("Alur pesanan"));
+assert("Admin dashboard does not label gross order value as revenue", !adminDashboard.includes("Pendapatan") && !adminDashboard.includes("RevenueChart"));
 assert('Admin shell renders shared branding logo', adminShell.includes('siteLogo') && (adminShell.includes('BrandMark') || adminShell.includes('SiteImage')));
 assert('Admin sidebar hides visual scrollbar while retaining overflow', adminShell.includes('overflow-y-auto') && adminShell.includes('scrollbar-hide'));
 assert('Proxy enforces route-level admin permissions', proxy.includes('getAdminRoutePermission') && proxy.includes('hasPermission'));
