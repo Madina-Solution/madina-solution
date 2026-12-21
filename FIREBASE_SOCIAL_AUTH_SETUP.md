@@ -8,7 +8,7 @@ Madina Solution menggunakan:
 
 Facebook tidak digunakan pada alur login sosial Madina Solution.
 
-Browser melakukan autentikasi melalui Firebase Authentication. Firebase ID token kemudian dikirim ke endpoint server `POST /api/auth/firebase`. Server memverifikasi tanda tangan, issuer, audience, waktu autentikasi, provider dan status verifikasi email sebelum membuat sesi Madina Solution.
+Browser melakukan autentikasi melalui Firebase Authentication. Firebase ID token dan token akses OAuth provider dikirim sementara ke endpoint server `POST /api/auth/firebase`. Server memverifikasi tanda tangan, issuer, audience dan waktu autentikasi Firebase, lalu memverifikasi token provider secara langsung sebelum membuat sesi Madina Solution. Token provider tidak disimpan.
 
 ## Environment web yang diperlukan
 
@@ -30,7 +30,7 @@ Minimal `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEX
 2. Firebase Console → Authentication → Sign-in method → **GitHub** → Enable.
 3. Pada provider GitHub di Firebase, isi OAuth Client ID dan Client Secret dari GitHub OAuth App.
 4. Salin callback/authorization URL yang ditampilkan Firebase ke pengaturan GitHub OAuth App. Gunakan URL persis dari Firebase Console; jangan menebak callback.
-5. Untuk GitHub, aplikasi meminta scope `user:email` agar Firebase dapat memperoleh email akun. Server menolak token bila klaim email tidak terverifikasi.
+5. Untuk GitHub, aplikasi meminta scope `user:email`. Server memakai token OAuth sementara untuk memanggil GitHub `GET /user` dan `GET /user/emails`, lalu memilih email terverifikasi dan memeriksa ID akun provider.
 6. Firebase Authentication → Settings → Authorized domains → tambahkan `madinasolution.vercel.app` dan setiap domain production/preview yang memang diizinkan.
 7. Pastikan semua Firebase environment mengacu pada Project ID yang sama.
 
@@ -49,10 +49,12 @@ Tambahkan atau perbarui variable production melalui Vercel Project Settings atau
 Server tidak mempercayai field `provider` dari browser begitu saja. Token Firebase harus memiliki:
 - Issuer dan audience yang cocok dengan Firebase Project ID.
 - Algoritma tanda tangan RS256 dan waktu autentikasi yang valid.
-- Klaim `email_verified: true`.
 - `firebase.sign_in_provider` yang cocok dengan provider yang diminta: `google.com` atau `github.com`.
+- `firebase.identities` harus memuat ID akun provider yang sama dengan hasil verifikasi token OAuth.
 
-Token dengan provider lain atau label provider yang tidak cocok ditolak. Pengaitan akun tetap harus mengikuti konflik identitas dan kepemilikan email yang telah diverifikasi.
+Untuk Google, server memanggil Google OpenID Connect UserInfo endpoint dan mensyaratkan `email_verified: true`. Untuk GitHub, server memanggil `GET /user` dan `GET /user/emails` dengan scope `user:email`, lalu mensyaratkan alamat email yang dipilih memiliki `verified: true`. Ini penting karena Firebase mengklasifikasikan GitHub sebagai provider yang emailnya tidak otomatis dipercaya untuk klaim `email_verified`; jangan menolak semua pengguna GitHub hanya karena klaim Firebase itu bernilai false.
+
+Token OAuth provider hanya digunakan untuk verifikasi server-to-server selama permintaan login dan tidak disimpan ke database atau log. Token dengan provider tidak cocok, akun provider yang berbeda, atau tidak memiliki email terverifikasi ditolak. Pengaitan akun tetap harus mengikuti konflik identitas dan kepemilikan email yang telah diverifikasi.
 
 ## Pemeriksaan
 
