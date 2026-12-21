@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: { code: "PAYMENT_METHOD_INVALID", message: "Metode pembayaran tidak ditemukan atau tidak aktif" } }, { status: 400 });
     }
 
-    let shippingCostMinor = 0n;
+    let shippingCostMinor = BigInt(0);
     let resolvedShippingMethodId: string | null = null;
     if (data.deliveryMethod === "delivery") {
       const [shippingMethod] = await db.select().from(shippingMethods)
@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
         throw new OrderRequestError("IDEMPOTENCY_RESULT_UNAVAILABLE", 409, "Hasil pesanan belum tersedia. Gunakan kunci yang sama untuk mencoba kembali.");
       }
 
-      let orderDiscountMinor = 0n;
+      let orderDiscountMinor = BigInt(0);
       let couponId: string | null = null;
 
       if (data.couponCode) {
