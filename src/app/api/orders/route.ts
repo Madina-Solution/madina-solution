@@ -92,15 +92,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    idempotency = createIdempotencyHashes(idempotencyKey, data, session?.userId || null);
+    const idempotencyData = createIdempotencyHashes(idempotencyKey, data, session?.userId || null);
+    idempotency = idempotencyData;
     const [previousOrder] = await db.select({
       scopeHash: orders.idempotencyScopeHash,
       requestHash: orders.idempotencyRequestHash,
       response: orders.idempotencyResponse,
-    }).from(orders).where(eq(orders.idempotencyKeyHash, idempotency.keyHash)).limit(1);
+    }).from(orders).where(eq(orders.idempotencyKeyHash, idempotencyData.keyHash)).limit(1);
 
     if (previousOrder) {
-      if (previousOrder.scopeHash !== idempotency.scopeHash || previousOrder.requestHash !== idempotency.requestHash) {
+      if (previousOrder.scopeHash !== idempotencyData.scopeHash || previousOrder.requestHash !== idempotencyData.requestHash) {
         return NextResponse.json(
           { success: false, error: { code: "IDEMPOTENCY_KEY_REUSED", message: "Kunci permintaan sudah digunakan dengan data checkout berbeda." } },
           { status: 409 },
@@ -325,9 +326,9 @@ export async function POST(request: NextRequest) {
           total: String(orderTotal),
           couponId,
           notes: data.notes,
-          idempotencyKeyHash: idempotency.keyHash,
-          idempotencyScopeHash: idempotency.scopeHash,
-          idempotencyRequestHash: idempotency.requestHash,
+          idempotencyKeyHash: idempotencyData.keyHash,
+          idempotencyScopeHash: idempotencyData.scopeHash,
+          idempotencyRequestHash: idempotencyData.requestHash,
         })
         .returning();
 
