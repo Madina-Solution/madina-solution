@@ -195,7 +195,7 @@ export function CheckoutContent({ paymentMethods, shippingMethods }: CheckoutCon
     try {
       const payload = {
         customer: fd.customer,
-        address: fd.address,
+        address: deliveryMethod === "delivery" ? fd.address : undefined,
         addressId: deliveryMethod === "delivery" ? selectedAddressId || undefined : undefined,
         deliveryMethod,
         paymentMethodId,
