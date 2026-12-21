@@ -18,10 +18,12 @@ The inspected project currently includes two Gradle modules:
 
 The application uses Kotlin, Jetpack Compose, Material 3, Hilt, Retrofit, OkHttp and Kotlin serialization. The current application screen is concentrated in `MainActivity.kt`. The catalogue repository and ViewModel handle list loading, search, category filtering, progressive pagination and item detail loading.
 
-The inspected API interface contains two read operations:
+The current catalogue interface contains two read operations:
 
 - `GET /api/v1/catalog`
 - `GET /api/v1/catalog/{kind}/{slug}`
+
+A separate `CheckoutApi` now models `GET /api/v1/checkout/options`, including active payment/shipping methods and decimal-string shipping costs. Retrofit injection and serialization tests are present. The current Compose screen does not yet render or use these options, and order submission is not yet implemented in Android.
 
 The user can browse product/service cards, open item details and contact the business through WhatsApp or the website contact page. The app has light/dark theme support. The network client sets connection/read/call timeouts; the application manifest denies cleartext traffic, and the build configuration requires an HTTPS API origin.
 
@@ -160,7 +162,7 @@ A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_B
 - Current Android networking exposes only the two public catalogue GET calls. Its OkHttp client has no `CookieJar`.
 - Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. The Android client cannot rely on this session until secure cookie persistence or a dedicated mobile access/refresh-token contract exists.
 - Current web social-auth buttons and the Firebase exchange support Google and Facebook, not the requested Google and GitHub pair.
-- The current API tree has no public endpoint for active customer payment and shipping options; the existing list routes are admin-only.
+- A public active payment/shipping options endpoint and Android Retrofit contract now exist; integration into the customer checkout UI remains future work.
 - Cart validation accepts product IDs only even though order creation accepts products and services.
 - Checkout needs server-side coupon-limit/expiry/minimum enforcement and atomic usage reservation, plus idempotent order creation before mobile retries can be considered safe.
 - Database numeric amounts are transported as JavaScript numbers and modelled as Kotlin `Double`; a decimal-string or integer-rupiah contract should be agreed before native cart calculations.
