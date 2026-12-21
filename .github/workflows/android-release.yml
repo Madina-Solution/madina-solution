@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           RELEASE_TAG="${INPUT_REF:-$EVENT_REF_NAME}"
-          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]] || {
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
             echo "Expected a canonical vMAJOR.MINOR.PATCH release tag"
             exit 1
           }
