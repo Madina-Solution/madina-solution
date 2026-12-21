@@ -301,3 +301,11 @@ The staging table returned to zero rows after cleanup. This verifies the databas
 - Services landing now presents four featured services and four compact browse-by-need panels (Design, Digital Printing, Advertising, Paket Bisnis). Individual route links remain available inside native disclosure panels rather than repeating full image cards below the featured list.
 - Homepage highlight counts have been reduced to 3 services, 4 products, 3 testimonials and 4 FAQs. The lower CTA no longer repeats the public statistics already shown in the Why Us section. Full catalogue/detail pages remain unchanged.
 - These UI changes are committed on the rebuild branch and guarded by the UI contract. Deployment/browser smoke verification is pending the latest successful Web CI and Vercel preview.
+
+
+### Admin overview navigation simplification
+
+- The sidebar now exposes one primary overview destination: `Ringkasan`. The previous second top-level dashboard item (`Pusat Kendali`) was removed from the sidebar to avoid two competing dashboard entries.
+- The cross-functional monitoring page remains available at the existing `/admin/control-center` URL and is reached from a contextual `Aktivitas & pemantauan` action on the Ringkasan header. No existing URL was removed.
+- Its role-aware content remains distinct: manual payment verification queue, completed-but-unpaid order count, active work count, recent order/payment activity, and shortcuts to customer service, user roles and ledger. The page title/copy now clearly describes monitoring rather than a second general overview.
+- Existing `dashboard.view` route permission and page-level admin access checks remain unchanged; the UI contract guards the single-sidebar-entry pattern.
