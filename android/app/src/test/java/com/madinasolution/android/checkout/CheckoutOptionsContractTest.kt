@@ -1,5 +1,8 @@
 package com.madinasolution.android.checkout
 
+import com.madinasolution.core.network.AuthApiResponse
+import com.madinasolution.core.network.LoginRequest
+import com.madinasolution.core.network.RegisterRequest
 import com.madinasolution.core.network.CheckoutOptionsResponse
 import com.madinasolution.core.network.OrderCreationResponse
 import com.madinasolution.core.network.CreateOrderRequest
@@ -96,6 +99,27 @@ class CheckoutOptionsContractTest {
         assertTrue(encoded.contains("\"productId\":\"product-1\""))
         assertTrue(encoded.contains("\"serviceId\":\"service-1\""))
         assertTrue(encoded.contains("\"couponCode\":\"HEMAT10\""))
+    }
+
+    @Test
+    fun loginAndRegistrationRequestsSerializeExpectedFields() {
+        val loginJson = json.encodeToString(LoginRequest("customer@example.test", "correct-horse"))
+        val registerJson = json.encodeToString(RegisterRequest("Customer Test", "customer@example.test", "081234567890", "correct-horse"))
+
+        assertTrue(loginJson.contains("\"email\":\"customer@example.test\""))
+        assertTrue(loginJson.contains("\"password\":\"correct-horse\""))
+        assertTrue(registerJson.contains("\"name\":\"Customer Test\""))
+        assertTrue(registerJson.contains("\"phone\":\"081234567890\""))
+    }
+
+    @Test
+    fun currentUserResponseAllowsUnauthenticatedNullUser() {
+        val response = json.decodeFromString<AuthApiResponse>("""
+            { "success": true, "user": null }
+        """.trimIndent())
+
+        assertTrue(response.success)
+        assertEquals(null, response.user)
     }
 
     @Test
