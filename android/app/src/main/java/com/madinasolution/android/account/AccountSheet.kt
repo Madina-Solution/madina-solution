@@ -52,7 +52,7 @@ fun AccountSheetContent(
     ) {
         Text("Akun Madina Solution", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            "Masuk untuk mengelola pesanan dan alamat Anda.",
+            "Masuk untuk menggunakan akun pelanggan Madina Solution.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
