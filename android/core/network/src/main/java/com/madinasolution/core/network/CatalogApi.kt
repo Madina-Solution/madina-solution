@@ -70,8 +70,21 @@ data class CatalogOption(
     val key: String = "",
     val type: String = "text",
     val required: Boolean = false,
+    val defaultValue: String? = null,
+    val placeholder: String? = null,
     val helpText: String? = null,
+    val displayOrder: Int? = null,
+    val validation: CatalogOptionValidation? = null,
     val values: List<CatalogOptionValue>? = null,
+)
+
+@Serializable
+data class CatalogOptionValidation(
+    val min: Double? = null,
+    val max: Double? = null,
+    val minLength: Int? = null,
+    val maxLength: Int? = null,
+    val pattern: String? = null,
 )
 
 @Serializable
