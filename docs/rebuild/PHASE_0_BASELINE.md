@@ -244,3 +244,8 @@ The initial admin shell and dashboard refactor is now included in this branch:
 - The dashboard no longer presents gross order value as a headline revenue KPI. An order amount is not proof of collected or settled revenue; accounting metrics remain a separate follow-up requiring reconciliation against payment, refund and settlement records.
 - The preview deployment was checked over HTTP: public home, `/robots.txt`, `/admin` and `/api/health` returned HTTP 200 after same-origin redirects where applicable. At the tested deployed revision, public home and admin/login responses included `X-Robots-Tag: noindex, nofollow, noarchive`; preview `robots.txt` returned `User-Agent: * / Disallow: /`. An unauthenticated request to `/admin` resolved to the login page.
 - The tested preview's health endpoint correctly showed DB connected and safe payment/email modes, but still reported `NODE_ENV=production` as its environment label. A subsequent branch commit changes health reporting to prefer `VERCEL_ENV`; that change requires its own completed deployment verification before it can be called verified.
+
+
+## 14. CRUD lifecycle policy
+
+The entity lifecycle matrix is recorded in [ENTITY_LIFECYCLE_MATRIX.md](ENTITY_LIFECYCLE_MATRIX.md). Content/configuration and messages use archive/deactivation; orders and financial ledgers retain explicit state/void/reversal rules; media deletion is irreversible at the storage provider and is presented with a permanent-deletion warning. Archived-message restore UI remains a follow-up gap.
