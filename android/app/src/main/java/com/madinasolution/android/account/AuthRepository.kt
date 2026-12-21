@@ -5,6 +5,7 @@ import com.madinasolution.core.network.AuthApiResponse
 import com.madinasolution.core.network.AuthUser
 import com.madinasolution.core.network.LoginRequest
 import com.madinasolution.core.network.RegisterRequest
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
