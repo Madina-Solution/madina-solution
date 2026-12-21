@@ -31,6 +31,7 @@ export default async function ServicesPage() {
   // Keep the landing page focused on a small set of featured offers.
   // The full catalogue remains available through the grouped browse links.
   const featuredServices = serviceList.slice(0, 4);
+  const additionalServices = serviceList.slice(4);
 
   return (
     <div className="py-12 lg:py-20">
@@ -90,6 +91,27 @@ export default async function ServicesPage() {
               ))}
             </div>
           </section>
+        )}
+
+        {additionalServices.length > 0 && (
+          <details className="mt-6 rounded-2xl border border-dark-100 bg-white p-4 shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-dark">
+              <span>Layanan lainnya ({additionalServices.length})</span>
+              <ArrowRight className="h-4 w-4 text-primary transition-transform open:rotate-90" />
+            </summary>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {additionalServices.map((service) => (
+                <Link
+                  key={service.id}
+                  href={`/services/${service.slug}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-dark-100 bg-dark-50 px-3 py-3 text-sm font-medium text-dark-600 transition hover:border-primary/25 hover:bg-primary/5 hover:text-primary"
+                >
+                  <span>{service.name}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </details>
         )}
 
         {/* Compact browse-by-need groups; individual links expand on demand. */}
