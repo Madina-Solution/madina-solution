@@ -33,7 +33,7 @@ assert("Order replay is scoped to the same customer and identical payload", orde
 assert("Concurrent retries serialize before coupon usage checks", orderApi.indexOf("pg_advisory_xact_lock") >= 0 && orderApi.indexOf("pg_advisory_xact_lock") < orderApi.indexOf("// Lock the coupon row"));
 assert("Concurrent transaction replay checks the key before coupon consumption", orderApi.indexOf("const [concurrentOrder]") >= 0 && orderApi.indexOf("const [concurrentOrder]") < orderApi.indexOf("// Lock the coupon row"));
 assert("Order idempotency response is committed with order transaction", orderApi.includes(".set({ idempotencyResponse: responsePayload })") && orderApi.includes("tx.update(orders)"));
-assert("Web checkout reuses one idempotency key for ambiguous network retries", checkoutUi.includes("React.useRef<string | null>(null)") && checkoutUi.includes('"Idempotency-Key": idempotencyKey'));
+assert("Web checkout reuses one idempotency key for ambiguous network retries", checkoutUi.includes("React.useState<string | null>(null)") && checkoutUi.includes('"Idempotency-Key": idempotencyKey'));
 assert("Web checkout sends couponCode to the authoritative order endpoint", checkoutUi.includes("couponCode: fd.couponCode?.trim() || undefined"));
 assert("Order API returns money as decimal strings", orderApi.includes("total: String(newOrder.total)") && orderApi.includes("shippingCost: String(newOrder.shippingCost)"));
 assert("Android OrdersApi sends the Idempotency-Key header", androidOrdersApi.includes('@Header("Idempotency-Key") idempotencyKey'));
