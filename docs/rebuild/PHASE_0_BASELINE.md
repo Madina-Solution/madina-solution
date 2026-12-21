@@ -31,7 +31,7 @@ Facts below were checked against the current GitHub default branch and connected
 - The admin dashboard's revenue card currently sums `orders.total` for all orders created in the month without filtering payment state, refunds, voids or settlement state. It is therefore an **order-value proxy**, not verified recognized revenue. Do not use this card as an accounting number until its definition is corrected and reconciled.
 - Existing workflow files include Android CI, Android release, Android security and a manually triggered staging DB schema audit. This change must not replace or weaken Android workflows.
 - Neon currently reports a single `production` branch for the Madina Solution project. No isolated staging branch was returned. The production branch is currently reported as unprotected.
-- Vercel project `madinasolution` has a READY production deployment and SSO protection configured for deployments except custom domains. The canonical custom domain is therefore not covered by that particular SSO rule.
+- Vercel project `madinasolution` has a READY production deployment and SSO protection configured with `all_except_custom_domains`. The configured site host `madinasolution.vercel.app` is a Vercel-provided domain, not evidence of a customer-owned custom domain. Do not assume the public host is exempt from SSO: verify anonymous browser access and crawler access separately before changing protection.
 - GitHub reports the `main` branch as unprotected with required status checks disabled.
 - No production database mutation, deployment, environment-variable read, credential access or destructive operation was performed during Phase 0.
 
