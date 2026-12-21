@@ -11,6 +11,9 @@ const ordersSchema = read("src/db/schema.ts").split("export const orders = pgTab
 const checkoutUi = read("src/app/(public)/checkout/checkout-content.tsx");
 const androidOrdersApi = read("android/core/network/src/main/java/com/madinasolution/core/network/OrdersApi.kt");
 const androidNetworkModule = read("android/app/src/main/java/com/madinasolution/android/di/NetworkModule.kt");
+const androidAuthApi = read("android/core/network/src/main/java/com/madinasolution/core/network/AuthApi.kt");
+const androidCookieJar = read("android/app/src/main/java/com/madinasolution/android/network/PersistentSessionCookieJar.kt");
+const androidAppGradle = read("android/app/build.gradle.kts");
 const cart = read("src/lib/cart/types.ts");
 const serviceDetail = read("src/app/(public)/services/[slug]/page.tsx");
 const serviceOrder = read("src/app/(public)/services/[slug]/order/page.tsx");
@@ -39,6 +42,11 @@ assert("Order API returns money as decimal strings", orderApi.includes("total: S
 assert("Android OrdersApi sends the Idempotency-Key header", androidOrdersApi.includes('@Header("Idempotency-Key") idempotencyKey'));
 assert("Android order DTO keeps total and shippingCost as strings", androidOrdersApi.includes("val total: String") && androidOrdersApi.includes("val shippingCost: String"));
 assert("Android OrdersApi is registered in Hilt", androidNetworkModule.includes("fun ordersApi") && androidNetworkModule.includes("create(OrdersApi::class.java)"));
+assert("Android AuthApi covers login, registration, current user and logout", androidAuthApi.includes("suspend fun login") && androidAuthApi.includes("suspend fun register") && androidAuthApi.includes("suspend fun currentUser") && androidAuthApi.includes("suspend fun logout"));
+assert("Android OkHttp persists only the Madina HTTPS session cookie", androidCookieJar.includes('const val SESSION_COOKIE = "madina_session"') && androidCookieJar.includes("url.isHttps") && androidCookieJar.includes("url.host == apiBaseUrl.host"));
+assert("Android session cookies are encrypted with AES-GCM and Android Keystore", androidCookieJar.includes("AES/GCM/NoPadding") && androidCookieJar.includes("AndroidKeyStore") && androidCookieJar.includes("KeyGenParameterSpec"));
+assert("Android HttpClient uses the persistent session cookie jar", androidNetworkModule.includes("PersistentSessionCookieJar") && androidNetworkModule.includes(".cookieJar(cookieJar)"));
+assert("Android app enables Kotlin serialization for secure cookie storage", androidAppGradle.includes('id("org.jetbrains.kotlin.plugin.serialization")'));
 assert("Order checkout locks coupon row before consuming usage", orderApi.includes('.for("update")') && orderApi.includes("tx.update(coupons)"));
 assert("Order checkout validates coupon start/end/minimum/usage constraints", orderApi.includes("coupon.startDate") && orderApi.includes("coupon.endDate") && orderApi.includes("coupon.minPurchase") && orderApi.includes("coupon.usageLimit !== null"));
 assert("Coupon usage increment is inside the order transaction", orderApi.includes("tx.update(coupons)") && !orderApi.includes("db.update(coupons)"));
