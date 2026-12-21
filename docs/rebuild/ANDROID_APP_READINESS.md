@@ -153,7 +153,21 @@ Extract each feature when implementation begins. Every feature should own its UI
 4. Expand test coverage beyond the current catalogue formatting test source.
 5. Add Play publishing only after internal QA and privacy/compliance review.
 
-## 8. Explicit non-goals for the current phase
+## 8. Backend integration findings
+
+A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_BACKEND_API_GAPS.md). The key blockers are:
+
+- Current Android networking exposes only the two public catalogue GET calls. Its OkHttp client has no `CookieJar`.
+- Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. The Android client cannot rely on this session until secure cookie persistence or a dedicated mobile access/refresh-token contract exists.
+- Current web social-auth buttons and the Firebase exchange support Google and Facebook, not the requested Google and GitHub pair.
+- The current API tree has no public endpoint for active customer payment and shipping options; the existing list routes are admin-only.
+- Cart validation accepts product IDs only even though order creation accepts products and services.
+- Checkout needs server-side coupon-limit/expiry/minimum enforcement and atomic usage reservation, plus idempotent order creation before mobile retries can be considered safe.
+- Database numeric amounts are transported as JavaScript numbers and modelled as Kotlin `Double`; a decimal-string or integer-rupiah contract should be agreed before native cart calculations.
+
+An address update hardening change is now included in this branch: `PATCH /api/account/addresses/{id}` validates a strict field whitelist, rejects empty/unknown fields and keeps the owner scope. The new static API-security contract is part of Web CI.
+
+## 9. Explicit non-goals for the current phase
 
 - No production database migration or write.
 - No production Vercel configuration change or deployment promotion.
