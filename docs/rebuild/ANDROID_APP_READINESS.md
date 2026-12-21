@@ -18,12 +18,12 @@ The inspected project currently includes two Gradle modules:
 
 The application uses Kotlin, Jetpack Compose, Material 3, Hilt, Retrofit, OkHttp and Kotlin serialization. The current application screen is concentrated in `MainActivity.kt`. The catalogue repository and ViewModel handle list loading, search, category filtering, progressive pagination and item detail loading.
 
-The current catalogue interface contains two read operations:
+The current network layer now contains:
+- `CatalogApi`: `GET /api/v1/catalog` and `GET /api/v1/catalog/{kind}/{slug}`.
+- `CheckoutApi`: `GET /api/v1/checkout/options`, returning active payment/shipping methods and decimal-string shipping costs.
+- `OrdersApi`: `POST /api/orders`, requiring `Idempotency-Key`, with request/response DTOs and decimal-string order amounts.
 
-- `GET /api/v1/catalog`
-- `GET /api/v1/catalog/{kind}/{slug}`
-
-A separate `CheckoutApi` now models `GET /api/v1/checkout/options`, including active payment/shipping methods and decimal-string shipping costs. Retrofit injection and serialization tests are present. The current Compose screen does not yet render or use these options, and order submission is not yet implemented in Android.
+All three APIs are registered through Hilt. Serialization tests cover checkout options, product/service order payloads and decimal-string order responses. The current Compose screen still does not render checkout options or submit orders; native account, cart and checkout ViewModels/UI are future work.
 
 The user can browse product/service cards, open item details and contact the business through WhatsApp or the website contact page. The app has light/dark theme support. The network client sets connection/read/call timeouts; the application manifest denies cleartext traffic, and the build configuration requires an HTTPS API origin.
 
@@ -85,7 +85,7 @@ Extract each feature when implementation begins. Every feature should own its UI
 2. Do not embed Neon credentials, payment-provider secrets, OAuth client secrets or privileged API keys in the Android binary.
 3. The mobile client may request a quote or payment session, but payment creation, callback verification, refund and settlement logic must remain server-side.
 4. Define and version request/response contracts before implementing checkout. Standardize validation errors, authentication expiry, pagination and retryable server errors.
-5. Use server-issued identifiers and idempotency keys for order/payment submission. A repeated tap or network retry must not create duplicate orders or payment attempts.
+5. Use server-issued identifiers and idempotency keys for order/payment submission. `POST /api/orders` now requires `Idempotency-Key` and replays an exact prior result; the native feature must persist one key per checkout attempt across timeout/process retries. Payment initiation still needs its own idempotency contract.
 6. Use integer/decimal-safe monetary representations. The current catalogue response model uses `Double` for price values; validate and replace this contract with an agreed integer-IDR or decimal-string representation before building cart and checkout totals.
 7. Store session credentials through a narrowly scoped secure-storage abstraction backed by Android platform security. Never log access tokens, personal data, payment details or full API payloads containing private data.
 8. Keep order-state transitions server-authoritative. The mobile client displays statuses; it must not invent or directly set production, payment or delivery states.
@@ -150,8 +150,8 @@ Extract each feature when implementation begins. Every feature should own its UI
 ## 7. Immediate priorities
 
 1. Keep the current catalogue MVP buildable while extracting the screen into maintainable feature files.
-2. Agree on mobile API contracts with the web backend before implementing auth or checkout.
-3. Add auth/session and account workflows next; do not start payment UI before server-side idempotency and pricing contracts are defined.
+2. Continue agreeing and versioning mobile API contracts with the web backend; catalogue, checkout-options and idempotent order-creation interfaces now exist in `:core:network`.
+3. Add a native mobile session contract and account workflows next. Build checkout UI only after a shared product/service quote contract and native idempotency-key lifecycle are integrated.
 4. Expand test coverage beyond the current catalogue formatting test source.
 5. Add Play publishing only after internal QA and privacy/compliance review.
 
@@ -159,13 +159,13 @@ Extract each feature when implementation begins. Every feature should own its UI
 
 A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_BACKEND_API_GAPS.md). The key blockers are:
 
-- Current Android networking exposes only the two public catalogue GET calls. Its OkHttp client has no `CookieJar`.
+- Android networking now exposes catalogue GETs, public checkout-options GET and idempotent order-create POST. Its OkHttp client still has no `CookieJar` or mobile bearer-token interceptor.
 - Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. The Android client cannot rely on this session until secure cookie persistence or a dedicated mobile access/refresh-token contract exists.
 - The web social-auth source now targets Google and GitHub. The server verifies the Firebase ID token and signed provider identity, then independently verifies Google email through OIDC UserInfo or GitHub email through `/user/emails` using the short-lived provider access token. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android sign-in is not implemented.
 - A public active payment/shipping options endpoint and Android Retrofit contract now exist; integration into the customer checkout UI remains future work.
 - Cart validation accepts product IDs only even though order creation accepts products and services.
-- Checkout needs server-side coupon-limit/expiry/minimum enforcement and atomic usage reservation, plus idempotent order creation before mobile retries can be considered safe.
-- Database numeric amounts are transported as JavaScript numbers and modelled as Kotlin `Double`; a decimal-string or integer-rupiah contract should be agreed before native cart calculations.
+- Server-side coupon active/start/end/minimum/usage checks and atomic usage reservation now run inside the order transaction. Order creation also has a required idempotency key and replay response; the Android checkout feature still needs to preserve the key across retries.
+- Checkout-options shipping costs and order-create total/shipping costs are decimal strings in the API and Kotlin DTOs. Some legacy catalog/account/finance endpoints still expose JavaScript numbers; standardize those before native financial comparisons.
 
 An address update hardening change is now included in this branch: `PATCH /api/account/addresses/{id}` validates a strict field whitelist, rejects empty/unknown fields and keeps the owner scope. The new static API-security contract is part of Web CI.
 
