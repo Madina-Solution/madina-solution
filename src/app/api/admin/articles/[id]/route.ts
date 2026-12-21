@@ -48,8 +48,12 @@ export async function DELETE(request: NextRequest, context: Ctx) {
     const session = await getSession();
     if (!session || !hasPermission(session.role, "content.delete")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(articles).where(eq(articles.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "ARTICLE_DELETED", resource: "articles", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal" } }, { status: 500 }); }
+    const [archived] = await db.update(articles)
+      .set({ isPublished: false, publishedAt: null, updatedAt: new Date() })
+      .where(eq(articles.id, id))
+      .returning({ id: articles.id });
+    if (!archived) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Artikel tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "ARTICLE_UNPUBLISHED", resource: "articles", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal mengarsipkan artikel" } }, { status: 500 }); }
 }
