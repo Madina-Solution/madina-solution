@@ -85,11 +85,11 @@ A separate public `GET /api/v1/checkout/options` endpoint has now been added on 
 
 ### E. Order idempotency is implemented; native retry lifecycle remains to be wired
 
-`POST /api/orders` now requires a bounded `Idempotency-Key`. The server stores only SHA-256/HMAC hashes for the key, request and owner scope, plus the first response, on the order row. The unique index arbitrates concurrent requests; creation of the order, payment, items, status history and replay response is one database transaction. An exact retry replays the original response. Reusing the same key with another owner or payload returns HTTP 409.
+`POST /api/orders` now requires a bounded `Idempotency-Key`. The server stores only SHA-256/HMAC hashes for the key, request and owner scope, plus the first response, on the order row. The transaction first takes a PostgreSQL advisory lock derived from the key hash, then checks for a committed order before validating/reserving a coupon. The unique index remains the final guard. Creation of the order, payment, items, status history and replay response is one database transaction. An exact retry replays the original response. Reusing the same key with another owner or payload returns HTTP 409.
 
 The web checkout generates a UUID, keeps it through ambiguous network/5xx failures in `sessionStorage`, sends it on every retry and clears it after a definitive response. The Android `OrdersApi` now accepts this header, exposes a UUID key generator, DTOs and serialisation tests.
 
-**Still required before native checkout:** the Android ViewModel/use case must create one key per checkout attempt, retain it across app/process/network retries and clear it only after a definitive response. Add authenticated integration tests for concurrent duplicate requests, exact replay and key/payload mismatch.
+**Still required before native checkout:** the Android ViewModel/use case must create one key per checkout attempt, retain it across app/process/network retries and clear it only after a definitive response. Add authenticated integration tests for concurrent duplicate requests with a single-use coupon, exact replay and key/payload mismatch.
 
 ### F. Money values are being moved to decimal-string contracts
 
