@@ -65,6 +65,7 @@ data class OrderCreationResponse(
     val success: Boolean,
     val order: CreatedOrder? = null,
     val paymentMethod: CheckoutPaymentMethod? = null,
+    val error: AuthApiError? = null,
 )
 
 interface OrdersApi {
