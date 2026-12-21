@@ -30,6 +30,8 @@ assert("Order API validates service/product configuration server-side", orderApi
 assert("Order checkout requires a bounded idempotency key", orderApi.includes('request.headers.get("Idempotency-Key")') && orderApi.includes("IDEMPOTENCY_KEY_PATTERN"));
 assert("Order schema stores only hashed idempotency metadata and the replay response", ordersSchema.includes("idempotencyKeyHash") && ordersSchema.includes("idempotencyScopeHash") && ordersSchema.includes("idempotencyRequestHash") && ordersSchema.includes("idempotencyResponse"));
 assert("Order replay is scoped to the same customer and identical payload", orderApi.includes("previousOrder.scopeHash !== idempotencyData.scopeHash") && orderApi.includes("previousOrder.requestHash !== idempotencyData.requestHash"));
+assert("Concurrent retries serialize before coupon usage checks", orderApi.indexOf("pg_advisory_xact_lock") >= 0 && orderApi.indexOf("pg_advisory_xact_lock") < orderApi.indexOf("// Lock the coupon row"));
+assert("Concurrent transaction replay checks the key before coupon consumption", orderApi.indexOf("const [concurrentOrder]") >= 0 && orderApi.indexOf("const [concurrentOrder]") < orderApi.indexOf("// Lock the coupon row"));
 assert("Order idempotency response is committed with order transaction", orderApi.includes(".set({ idempotencyResponse: responsePayload })") && orderApi.includes("tx.update(orders)"));
 assert("Web checkout reuses one idempotency key for ambiguous network retries", checkoutUi.includes("React.useRef<string | null>(null)") && checkoutUi.includes('"Idempotency-Key": idempotencyKey'));
 assert("Web checkout sends couponCode to the authoritative order endpoint", checkoutUi.includes("couponCode: fd.couponCode?.trim() || undefined"));
