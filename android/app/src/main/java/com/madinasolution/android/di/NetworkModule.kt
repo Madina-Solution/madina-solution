@@ -4,6 +4,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import com.madinasolution.android.BuildConfig
 import com.madinasolution.core.network.CatalogApi
 import com.madinasolution.core.network.CheckoutApi
+import com.madinasolution.core.network.OrdersApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -43,4 +44,12 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(CheckoutApi::class.java)
+
+    @Provides @Singleton
+    fun ordersApi(client: OkHttpClient, json: Json): OrdersApi = Retrofit.Builder()
+        .baseUrl(BuildConfig.API_BASE_URL.trimEnd('/') + "/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(OrdersApi::class.java)
 }
