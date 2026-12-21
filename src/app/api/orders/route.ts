@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
 import { orders, orderItems, orderStatusHistory, products, services, media, auditLogs, paymentMethods, shippingMethods, users, addresses, payments, coupons } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { checkoutSchema } from "@/lib/validations/checkout";
 import { generateOrderNumber } from "@/lib/order-number";
 import type { ProductOption } from "@/db/schema";
@@ -244,6 +244,28 @@ export async function POST(request: NextRequest) {
     const orderNumber = await generateOrderNumber();
 
     const result = await db.transaction(async (tx) => {
+      // Serialize attempts sharing this key before applying coupons or
+      // creating financial rows. A second request can replay the first order
+      // instead of consuming a coupon use or returning a false limit error.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${idempotencyData.keyHash}, 0))`);
+      const [concurrentOrder] = await tx.select({
+        scopeHash: orders.idempotencyScopeHash,
+        requestHash: orders.idempotencyRequestHash,
+        response: orders.idempotencyResponse,
+      }).from(orders)
+        .where(eq(orders.idempotencyKeyHash, idempotencyData.keyHash))
+        .limit(1)
+        .for("update");
+
+      if (concurrentOrder) {
+        if (concurrentOrder.scopeHash !== idempotencyData.scopeHash ||
+            concurrentOrder.requestHash !== idempotencyData.requestHash) {
+          throw new OrderRequestError("IDEMPOTENCY_KEY_REUSED", 409, "Kunci permintaan sudah digunakan dengan data checkout berbeda.");
+        }
+        if (concurrentOrder.response) return concurrentOrder.response;
+        throw new OrderRequestError("IDEMPOTENCY_RESULT_UNAVAILABLE", 409, "Hasil pesanan belum tersedia. Gunakan kunci yang sama untuk mencoba kembali.");
+      }
+
       let orderDiscount = 0;
       let couponId: string | null = null;
 
