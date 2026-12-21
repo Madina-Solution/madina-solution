@@ -1,15 +1,20 @@
 package com.madinasolution.android.di
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import android.content.Context
 import com.madinasolution.android.BuildConfig
+import com.madinasolution.android.network.PersistentSessionCookieJar
 import com.madinasolution.core.network.CatalogApi
 import com.madinasolution.core.network.CheckoutApi
 import com.madinasolution.core.network.OrdersApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.CookieJar
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -23,7 +28,12 @@ object NetworkModule {
     fun json(): Json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     @Provides @Singleton
-    fun httpClient(): OkHttpClient = OkHttpClient.Builder()
+    fun sessionCookieJar(@ApplicationContext context: Context): CookieJar =
+        PersistentSessionCookieJar(context, BuildConfig.API_BASE_URL.toHttpUrl())
+
+    @Provides @Singleton
+    fun httpClient(cookieJar: CookieJar): OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(cookieJar)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
