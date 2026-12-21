@@ -4,6 +4,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import android.content.Context
 import com.madinasolution.android.BuildConfig
 import com.madinasolution.android.network.PersistentSessionCookieJar
+import com.madinasolution.android.cart.EncryptedCartStore
 import com.madinasolution.core.network.AuthApi
 import com.madinasolution.core.network.CatalogApi
 import com.madinasolution.core.network.CheckoutApi
@@ -31,6 +32,10 @@ object NetworkModule {
     @Provides @Singleton
     fun persistentSessionCookieJar(@ApplicationContext context: Context): PersistentSessionCookieJar =
         PersistentSessionCookieJar(context, BuildConfig.API_BASE_URL.toHttpUrl())
+
+    @Provides @Singleton
+    fun encryptedCartStore(@ApplicationContext context: Context): EncryptedCartStore =
+        EncryptedCartStore(context)
 
     @Provides @Singleton
     fun sessionCookieJar(cookieJar: PersistentSessionCookieJar): CookieJar = cookieJar
