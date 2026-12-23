@@ -22,9 +22,9 @@ This is a source-code review of the current rebuild branch. It is not a live API
 | Address update/delete | `PATCH/DELETE /api/account/addresses/{id}` | Owner-scoped update/delete | PATCH field whitelist has now been added and is CI-guarded |
 | Customer order list | `GET /api/account/orders` | Session-scoped order list and summary items | Existing; cookie auth required |
 | Customer order detail | `GET /api/account/orders/{id}` | Owner check, items, status history, revisions, and eligible downloadable files | Existing; cookie auth required |
-| Order creation | `POST /api/orders` | Server calculates product/service prices and creates order/payment/items atomically; requires `Idempotency-Key`, stores hashed key/scope/payload and replay response | Idempotency and coupon reservation are implemented on this branch; native Retrofit contract exists, UI and deployed smoke test remain pending |
-| Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; cookie auth required |
-| Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; account upload required |
+| Order creation | `POST /api/orders` | Server calculates product/service prices and creates order/payment/items atomically; requires `Idempotency-Key`, stores hashed key/scope/payload and replay response | Android form submits bank-transfer orders; exact request and key are encrypted locally and replayed after ambiguous network/process failures; deployed smoke test remains pending |
+| Payment information/initiation | `GET/POST /api/orders/{id}/payment` | Reads customer payment rows or starts a payment through PaymentService; verifies order ownership | Backend exists; Android currently uses manual bank-transfer instructions returned from `POST /api/orders`; automatic gateway initiation remains disabled in the native app until mobile-safe payment idempotency is available |
+| Manual payment proof | `PATCH /api/orders/{id}/payment-proof` | Attaches a previously uploaded customer-owned proof URL | Backend exists; native multipart upload and proof-submission UI are not implemented |
 | Public checkout options | `GET /api/v1/checkout/options` | Read-only list of active payment and shipping methods; rate limited; shipping costs are decimal strings | Android `CheckoutApi` and cart shipping choices are connected; deployed smoke verification remains |
 | Checkout quote | `POST /api/v1/checkout/quote` | Shared product/service resolver; server-authoritative options, tier pricing, file ownership, coupon preview and shipping; decimal-string totals; no reservation/price lock | Added on this branch; Android cart refreshes quote on item/shipping/coupon changes; current-head CI and deployed smoke verification remain |
 | Public navigation | `GET /api/navigation` | Public navigation data | Optional for Android; native app may use a smaller native navigation model |
@@ -82,9 +82,11 @@ Android now stores cart drafts in an AES-GCM encrypted blob using a distinct And
 
 Limitations remaining:
 - Required file-upload options are blocked in the native configurator because native multipart upload is not implemented. Customers must use the website for those file inputs.
-- The native order submit flow, checkout contact/address form and payment initiation are not implemented yet.
+- Native order submission currently supports active bank-transfer methods only. Gateway selection is deliberately disabled until the payment-initiation flow has mobile-safe idempotency and redirect/return handling.
+- The order-success UI displays the bank account and instructions returned by the server, but it does not claim payment is confirmed. Native proof-of-payment upload/submission is not implemented.
 - The quote is not a reservation or price lock; `POST /api/orders` recalculates again.
-- Native idempotency-key lifecycle across app/process death still needs to be wired to the order submit button.
+- The Android app persists both the `Idempotency-Key` and exact `CreateOrderRequest` encrypted with Android Keystore before network I/O. On ambiguous failure/process restart, it restores the exact payload, locks edits and resubmits with the same key. It clears the attempt only on a definitive 4xx or successful order response.
+- Authenticated integration tests are still required for concurrent same-key requests with a single-use coupon, exact replay, payload mismatch, and a response lost after server commit.
 
 ### D. Cart and coupon contracts need correction
 
@@ -95,13 +97,18 @@ Limitations remaining:
 
 **Still required before production checkout:** a shared server-side cart/quote calculator that supports both products and services, and order idempotency for safe mobile retries.
 
-### E. Order idempotency is implemented; native retry lifecycle remains to be wired
+### E. Order idempotency is implemented in the backend and wired into native checkout
 
-`POST /api/orders` now requires a bounded `Idempotency-Key`. The server stores only SHA-256/HMAC hashes for the key, request and owner scope, plus the first response, on the order row. The transaction first takes a PostgreSQL advisory lock derived from the key hash, then checks for a committed order before validating/reserving a coupon. The unique index remains the final guard. Creation of the order, payment, items, status history and replay response is one database transaction. An exact retry replays the original response. Reusing the same key with another owner or payload returns HTTP 409.
+`POST /api/orders` requires a bounded `Idempotency-Key`. The server stores only SHA-256/HMAC hashes for the key, request and owner scope, plus the first response, on the order row. The transaction takes a PostgreSQL advisory lock derived from the key hash, then checks for a committed order before validating/reserving a coupon. The unique index remains the final guard. Creation of the order, payment, items, status history and replay response is one database transaction. An exact retry replays the original response. Reusing the same key with another owner or payload returns HTTP 409.
 
-The web checkout generates a UUID, keeps it through ambiguous network/5xx failures in `sessionStorage`, sends it on every retry and clears it after a definitive response. The Android `OrdersApi` now accepts this header, exposes a UUID key generator, DTOs and serialisation tests.
+The web checkout generates a UUID, keeps it through ambiguous network/5xx failures in `sessionStorage`, sends it on every retry and clears it after a definitive response. Android now:
+- Creates a UUID key and stores it encrypted with Android Keystore.
+- Stores the full `CreateOrderRequest` encrypted next to the key before network I/O.
+- Reuses the exact saved request and key after a timeout, 5xx, lost response or process restart.
+- Restores contact/address/order details, locks checkout edits while pending, and offers “Kirim ulang pesanan yang sama”.
+- Clears the attempt only after a definitive 4xx or successful order response.
 
-**Still required before native checkout:** the Android ViewModel/use case must create one key per checkout attempt, retain it across app/process/network retries and clear it only after a definitive response. Add authenticated integration tests for concurrent duplicate requests with a single-use coupon, exact replay and key/payload mismatch.
+**Still required:** authenticated backend integration tests for concurrent same-key requests with a single-use coupon, exact replay, key/payload mismatch, and a response lost after server commit. Device tests must verify process death while the request is in flight and encrypted Keystore recovery.
 
 ### F. Money values are being moved to decimal-string contracts
 
@@ -113,11 +120,11 @@ Some legacy account/order and finance endpoints still return JavaScript `Number`
 
 1. **Session contract:** decide cookie-jar transition vs mobile access/refresh tokens; implement the server contract and Android secure storage; verify relaunch, expiry and logout.
 2. **Identity provider alignment:** verify Firebase Console GitHub configuration and web sign-in; then implement native Google/GitHub redirect and session lifecycle for Android.
-3. **Public checkout options:** verify the new Retrofit contract through CI and the endpoint through deployed smoke tests; then build the customer UI.
+3. **Public checkout options:** verify the Retrofit contract through CI and deployed smoke tests. The native UI now consumes these options for shipping and bank transfer.
 4. **Server cart/quote:** unify products and services, options, coupons and amount representation.
-5. **Order idempotency:** wire the native retry lifecycle and verify concurrent request/replay behavior in isolated staging.
+5. **Order idempotency:** run authenticated integration tests for native exact retry and concurrent request replay in isolated, masked staging.
 6. **Android account:** profile, addresses, order list and order detail.
-7. **Android checkout:** cart, quote, shipping, payment handoff and payment status.
+7. **Android checkout:** finish native file/proof upload, gateway payment handoff, and order/payment status screens.
 8. **Notifications and post-order:** order timeline, revisions, approved downloads and push notifications after their server contracts are verified.
 
 ## 4. Security and test requirements
