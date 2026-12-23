@@ -275,7 +275,7 @@ class CartViewModel @Inject constructor(
     ) {
         val snapshot = _state.value
         if (snapshot.isSubmitting) return
-        if (snapshot.items.isEmpty()) {
+        if (snapshot.items.isEmpty() && !snapshot.hasPendingOrderAttempt) {
             _state.value = snapshot.copy(error = "Keranjang masih kosong.")
             return
         }
