@@ -76,6 +76,23 @@ fun CartSheetContent(
         if (recipientPhone.isBlank()) recipientPhone = initialCustomerPhone.orEmpty()
     }
 
+    LaunchedEffect(state.pendingOrderRequest) {
+        state.pendingOrderRequest?.let { request ->
+            customerName = request.customer.name
+            customerEmail = request.customer.email
+            customerPhone = request.customer.phone
+            customerWhatsapp = request.customer.whatsapp.orEmpty()
+            recipientName = request.address?.recipientName.orEmpty()
+            recipientPhone = request.address?.phone.orEmpty()
+            streetAddress = request.address?.address.orEmpty()
+            district = request.address?.district.orEmpty()
+            city = request.address?.city.orEmpty()
+            province = request.address?.province.orEmpty()
+            postalCode = request.address?.postalCode.orEmpty()
+            orderNotes = request.notes.orEmpty()
+        }
+    }
+
     val emailValid = EMAIL_PATTERN.matches(customerEmail.trim())
     val customerValid = customerName.trim().length >= 2 &&
         emailValid &&
