@@ -199,6 +199,55 @@ class CheckoutOptionsContractTest {
     }
 
     @Test
+    fun orderResponseIncludesManualBankTransferInstructions() {
+        val response = json.decodeFromString<OrderCreationResponse>("""
+            {
+              "success": true,
+              "order": {
+                "id": "order-1",
+                "orderNumber": "MS-2026-000002",
+                "status": "pending",
+                "total": "25000.00",
+                "shippingCost": "0.00",
+                "createdAt": "2026-12-21T10:00:00.000Z"
+              },
+              "paymentMethod": {
+                "id": "payment-1",
+                "type": "bank_transfer",
+                "name": "Transfer Bank",
+                "bankName": "Bank Contoh",
+                "accountNumber": "1234567890",
+                "accountHolder": "Madina Solution",
+                "instructions": "Cantumkan nomor pesanan pada berita transfer."
+              }
+            }
+        """.trimIndent())
+
+        assertEquals("bank_transfer", response.paymentMethod?.type)
+        assertEquals("Bank Contoh", response.paymentMethod?.bankName)
+        assertEquals("1234567890", response.paymentMethod?.accountNumber)
+        assertEquals("Madina Solution", response.paymentMethod?.accountHolder)
+        assertEquals(
+            "Cantumkan nomor pesanan pada berita transfer.",
+            response.paymentMethod?.instructions,
+        )
+    }
+
+    @Test
+    fun pickupOrderDoesNotRequireAddress() {
+        val request = CreateOrderRequest(
+            customer = OrderCustomerRequest("Customer Test", "customer@example.test", "081234567890"),
+            deliveryMethod = "pickup",
+            paymentMethodId = "payment-1",
+            items = listOf(OrderItemRequest(productId = "product-1", quantity = 1)),
+        )
+
+        assertEquals(null, request.address)
+        assertEquals("pickup", request.deliveryMethod)
+        assertEquals("payment-1", request.paymentMethodId)
+    }
+
+    @Test
     fun orderRequestSerializesProductServiceAndCouponFields() {
         val request = CreateOrderRequest(
             customer = OrderCustomerRequest("Customer Test", "customer@example.test", "081234567890"),
