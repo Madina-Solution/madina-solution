@@ -37,6 +37,7 @@ data class CartUiState(
     val isSubmitting: Boolean = false,
     val orderResult: CreatedOrder? = null,
     val orderPaymentMethod: com.madinasolution.core.network.CheckoutPaymentMethod? = null,
+    val pendingOrderRequest: CreateOrderRequest? = null,
     val hasPendingOrderAttempt: Boolean = false,
     val error: String? = null,
     val optionsError: String? = null,
@@ -79,8 +80,15 @@ class CartViewModel @Inject constructor(
                 null
             }
             val current = _state.value
+            val pendingRequest = pendingAttempt?.request
             _state.value = current.copy(
                 items = if (cartInteractedBeforeRestore) current.items else restored,
+                deliveryMethod = pendingRequest?.deliveryMethod ?: current.deliveryMethod,
+                shippingMethodId = pendingRequest?.shippingMethodId ?: current.shippingMethodId,
+                paymentMethodId = pendingRequest?.paymentMethodId ?: current.paymentMethodId,
+                couponInput = pendingRequest?.couponCode.orEmpty(),
+                appliedCouponCode = pendingRequest?.couponCode,
+                pendingOrderRequest = pendingRequest,
                 isLoading = false,
                 hasPendingOrderAttempt = pendingAttempt != null,
                 error = persistenceError,
@@ -97,7 +105,7 @@ class CartViewModel @Inject constructor(
                         ?: options.paymentMethods.firstOrNull { it.type == "bank_transfer" }?.id,
                     optionsError = null,
                 )
-                refreshQuote()
+                if (!selected.hasPendingOrderAttempt) refreshQuote()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -372,6 +380,7 @@ class CartViewModel @Inject constructor(
                     orderResult = order,
                     orderPaymentMethod = body.paymentMethod,
                     hasPendingOrderAttempt = false,
+                    pendingOrderRequest = null,
                     error = null,
                 )
             } catch (cancelled: CancellationException) {
@@ -380,6 +389,7 @@ class CartViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     isSubmitting = false,
                     hasPendingOrderAttempt = persistedAttempt,
+                    pendingOrderRequest = if (persistedAttempt) _state.value.pendingOrderRequest else null,
                     error = error.message ?: "Pesanan belum dapat dikirim. Aplikasi akan mempertahankan data untuk percobaan ulang yang sama.",
                 )
             }
@@ -387,7 +397,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun dismissOrderResult() {
-        _state.value = _state.value.copy(orderResult = null, orderPaymentMethod = null, hasPendingOrderAttempt = false, error = null)
+        _state.value = _state.value.copy(orderResult = null, orderPaymentMethod = null, pendingOrderRequest = null, hasPendingOrderAttempt = false, error = null)
     }
 
     private companion object {
