@@ -34,6 +34,7 @@ data class CartUiState(
     val isQuoting: Boolean = false,
     val isSubmitting: Boolean = false,
     val orderResult: CreatedOrder? = null,
+    val orderPaymentMethod: com.madinasolution.core.network.CheckoutPaymentMethod? = null,
     val error: String? = null,
     val optionsError: String? = null,
 )
@@ -132,7 +133,11 @@ class CartViewModel @Inject constructor(
     }
 
     fun setPaymentMethod(id: String) {
-        if (_state.value.checkoutOptions?.paymentMethods?.none { it.id == id } != false) return
+        val selected = _state.value.checkoutOptions?.paymentMethods?.firstOrNull { it.id == id } ?: return
+        // Native gateway initiation does not yet have a server-side payment
+        // idempotency contract. Bank transfer is created in the order
+        // transaction; do not advertise an unsafe gateway retry path yet.
+        if (selected.type != "bank_transfer") return
         _state.value = _state.value.copy(paymentMethodId = id, error = null)
     }
 
@@ -158,7 +163,7 @@ class CartViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     checkoutOptions = options,
                     shippingMethodId = _state.value.shippingMethodId ?: options.shippingMethods.firstOrNull()?.id,
-                    paymentMethodId = _state.value.paymentMethodId ?: options.paymentMethods.firstOrNull()?.id,
+                    paymentMethodId = _state.value.paymentMethodId ?: options.paymentMethods.firstOrNull { it.type == "bank_transfer" }?.id,
                     optionsError = null,
                 )
                 refreshQuote()
@@ -247,7 +252,13 @@ class CartViewModel @Inject constructor(
             return
         }
         if (snapshot.paymentMethodId.isNullOrBlank()) {
-            _state.value = snapshot.copy(error = "Pilih metode pembayaran terlebih dahulu.")
+            _state.value = snapshot.copy(error = "Pilih metode pembayaran transfer bank terlebih dahulu.")
+            return
+        }
+        val selectedPaymentMethod = snapshot.checkoutOptions?.paymentMethods
+            ?.firstOrNull { it.id == snapshot.paymentMethodId }
+        if (selectedPaymentMethod?.type != "bank_transfer") {
+            _state.value = snapshot.copy(error = "Metode pembayaran ini belum didukung pada checkout Android.")
             return
         }
         if (snapshot.deliveryMethod == "delivery" &&
@@ -309,6 +320,7 @@ class CartViewModel @Inject constructor(
                     quote = null,
                     isSubmitting = false,
                     orderResult = order,
+                    orderPaymentMethod = body.paymentMethod,
                     error = null,
                 )
             } catch (cancelled: CancellationException) {
@@ -323,7 +335,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun dismissOrderResult() {
-        _state.value = _state.value.copy(orderResult = null, error = null)
+        _state.value = _state.value.copy(orderResult = null, orderPaymentMethod = null, error = null)
     }
 
     private companion object {
