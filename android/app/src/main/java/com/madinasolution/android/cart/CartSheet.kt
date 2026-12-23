@@ -304,6 +304,7 @@ fun CartSheetContent(
                 label = { Text("Nama penerima") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = recipientPhone,
@@ -312,6 +313,7 @@ fun CartSheetContent(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = streetAddress,
@@ -319,6 +321,7 @@ fun CartSheetContent(
                 label = { Text("Alamat lengkap") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = district,
@@ -326,6 +329,7 @@ fun CartSheetContent(
                 label = { Text("Kecamatan (opsional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = city,
@@ -333,6 +337,7 @@ fun CartSheetContent(
                 label = { Text("Kabupaten / Kota") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = province,
@@ -340,6 +345,7 @@ fun CartSheetContent(
                 label = { Text("Provinsi") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
             OutlinedTextField(
                 value = postalCode,
@@ -348,6 +354,7 @@ fun CartSheetContent(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
+                enabled = inputEnabled,
             )
 
             Text("Pilih pengiriman", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -435,7 +442,7 @@ fun CartSheetContent(
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 label = { Text("Kode kupon") },
-                enabled = state.appliedCouponCode == null,
+                enabled = inputEnabled && state.appliedCouponCode == null,
             )
             Button(
                 onClick = onApplyCoupon,
@@ -456,6 +463,7 @@ fun CartSheetContent(
             label = { Text("Catatan pesanan (opsional)") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
+            enabled = inputEnabled,
         )
 
         state.optionsError?.let {
