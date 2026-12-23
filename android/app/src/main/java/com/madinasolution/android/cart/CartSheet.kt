@@ -551,7 +551,6 @@ fun CartSheetContent(
             },
             enabled = canSubmit,
             modifier = Modifier.fillMaxWidth(),
-            enabled = inputEnabled,
         ) {
             if (state.isSubmitting) CircularProgressIndicator()
             else Text(if (state.hasPendingOrderAttempt) "Kirim ulang pesanan yang sama" else "Buat pesanan")
