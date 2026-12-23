@@ -34,6 +34,9 @@ export async function proxy(request: NextRequest) {
     target.headers.set("X-Frame-Options", "DENY");
     target.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     target.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (process.env.VERCEL_ENV === "preview") {
+      target.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    }
     if (process.env.NODE_ENV === "production") {
       target.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
       target.headers.set("Content-Security-Policy", getContentSecurityPolicy());

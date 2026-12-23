@@ -35,7 +35,7 @@ export default function AdminReviewsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return; setIsDeleting(true);
-    try { const r = await fetch(`/api/admin/reviews/${deleteTarget}`, { method: "DELETE" }); if ((await r.json()).success) { toast({ type: "success", title: "Ulasan dihapus" }); fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
+    try { const r = await fetch(`/api/admin/reviews/${deleteTarget}`, { method: "DELETE" }); if ((await r.json()).success) { toast({ type: "success", title: "Ulasan ditarik dari publikasi" }); fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
   };
 
   return (
@@ -64,7 +64,7 @@ export default function AdminReviewsPage() {
           ))}</div>
         ) : <div className="px-6 py-16 text-center text-dark-500">Belum ada ulasan.</div>}
       </div>
-      <ConfirmDialog open={!!deleteTarget} title="Hapus ulasan ini?" description="Ulasan akan dihapus permanen." confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title="Tarik ulasan ini dari publikasi?" description="Ulasan tidak lagi tampil untuk pelanggan. Riwayat ulasan tetap tersimpan dan dapat disetujui kembali." confirmLabel="Tarik ulasan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "validate:navigation": "node scripts/validate-navigation.mjs",
     "validate:integrity": "node scripts/validate-integrity.mjs",
+    "validate:api-security": "node scripts/validate-api-security-contracts.mjs",
     "validate:release": "node scripts/validate-release.mjs",
     "db:seed:rich": "tsx src/db/seed-rich.ts",
     "db:sync": "node scripts/ensure-db-schema.mjs",
@@ -18,6 +19,7 @@
     "validate:social-auth": "node scripts/validate-social-auth.mjs",
     "validate:access": "node scripts/validate-access.mjs",
     "validate:persistence": "node scripts/validate-persistence.mjs",
+    "validate:crud": "node scripts/validate-crud-contract.mjs",
     "validate:ui": "node scripts/validate-ui-contract.mjs",
     "validate:seo": "node scripts/validate-seo.mjs",
     "db:migrate": "(drizzle-kit migrate || true) && node scripts/ensure-db-schema.mjs",
@@ -77,6 +79,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "es-toolkit": "1.53.2"
   }
 }

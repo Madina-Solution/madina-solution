@@ -7,6 +7,7 @@ const checks = [
   ["validate:social-auth", "Social auth contract"],
   ["validate:access", "Access control contract"],
   ["validate:persistence", "Media persistence contract"],
+  ["validate:crud", "CRUD archive/deletion safety contract"],
   ["validate:ui", "UI, branding and admin architecture contract"],
   ["validate:commerce", "Commerce, service configuration and media delivery contract"],
   ["validate:i18n", "Internationalization contract"],

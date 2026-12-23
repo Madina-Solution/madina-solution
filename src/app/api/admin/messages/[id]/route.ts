@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { messages, auditLogs } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,6 +13,15 @@ export async function PATCH(request: NextRequest, context: Ctx) {
     if (!session || !hasPermission(session.role, "messages.manage")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
     const body = await request.json();
+    if (body.restore === true) {
+      const [restored] = await db.update(messages)
+        .set({ deletedAt: null })
+        .where(and(eq(messages.id, id), isNotNull(messages.deletedAt)))
+        .returning();
+      if (!restored) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Pesan arsip tidak ditemukan" } }, { status: 404 });
+      await db.insert(auditLogs).values({ userId: session.userId, action: "MESSAGE_RESTORED", resource: "messages", resourceId: id });
+      return NextResponse.json({ success: true, restored: true, item: restored });
+    }
     const updates: { isRead?: boolean; content?: string } = {};
     if (typeof body.isRead === "boolean") updates.isRead = body.isRead;
     if (typeof body.content === "string") {
@@ -22,7 +31,7 @@ export async function PATCH(request: NextRequest, context: Ctx) {
       }
       updates.content = content;
     }
-    const [updated] = await db.update(messages).set(updates).where(eq(messages.id, id)).returning();
+    const [updated] = await db.update(messages).set(updates).where(and(eq(messages.id, id), isNull(messages.deletedAt))).returning();
     if (!updated) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Tidak ditemukan" } }, { status: 404 });
     if (updates.content) {
       await db.insert(auditLogs).values({ userId: session.userId, action: "MESSAGE_EDITED", resource: "messages", resourceId: id });
@@ -36,8 +45,9 @@ export async function DELETE(request: NextRequest, context: Ctx) {
     const session = await getSession();
     if (!session || !hasPermission(session.role, "messages.manage")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(messages).where(eq(messages.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "MESSAGE_DELETED", resource: "messages", resourceId: id });
-    return NextResponse.json({ success: true });
+    const [archived] = await db.update(messages).set({ deletedAt: new Date() }).where(and(eq(messages.id, id), isNull(messages.deletedAt))).returning({ id: messages.id });
+    if (!archived) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Pesan tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "MESSAGE_ARCHIVED", resource: "messages", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
   } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal" } }, { status: 500 }); }
 }

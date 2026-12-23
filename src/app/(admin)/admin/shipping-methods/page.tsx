@@ -76,8 +76,8 @@ export default function AdminShippingMethodsPage() {
     try {
       const r = await fetch(`/api/admin/shipping-methods/${deleteTarget.id}`, { method: "DELETE" });
       const d = await r.json();
-      if (d.success) { toast({ type: "success", title: "Metode pengiriman dihapus" }); fetchData(); }
-      else toast({ type: "error", title: d.error?.message || "Gagal menghapus (mungkin masih dipakai di pesanan lama)" });
+      if (d.success) { toast({ type: "success", title: "Metode pengiriman dinonaktifkan" }); fetchData(); }
+      else toast({ type: "error", title: d.error?.message || "Gagal menonaktifkan metode" });
     } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
   };
 
@@ -144,7 +144,7 @@ export default function AdminShippingMethodsPage() {
         )}
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title={`Hapus metode "${deleteTarget?.name}"?`} confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title={`Nonaktifkan metode "${deleteTarget?.name}"?`} confirmLabel="Nonaktifkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Banknote, Check, ChevronRight, Headset, Loader2, MessageSquare, Pencil, Search, Send, Trash, Trash2, UserCircle, X } from "lucide-react";
+import { Archive, ArrowLeft, Banknote, Check, ChevronRight, Headset, Loader2, MessageSquare, Pencil, Search, Send, Trash, Trash2, UserCircle, X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,18 @@ type ThreadMsg = {
   createdAt: string;
   orderId: string | null;
   orderNumber: string | null;
+};
+
+type ArchivedThread = {
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  messageCount: number;
+  lastMessage: string;
+  senderName: string;
+  receiverName: string;
+  latestMessageAt: string;
+  archivedAt: string | null;
 };
 
 type CustomerOrder = { id: string; orderNumber: string; total: string; paymentStatus: string; status: string; createdAt: string };
@@ -71,6 +83,10 @@ export default function AdminMessagesPage() {
   const [isDeletingMsg, setIsDeletingMsg] = React.useState(false);
   const [confirmClearThread, setConfirmClearThread] = React.useState(false);
   const [isClearingThread, setIsClearingThread] = React.useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = React.useState(false);
+  const [archivedMessages, setArchivedMessages] = React.useState<ArchivedThread[]>([]);
+  const [isLoadingArchive, setIsLoadingArchive] = React.useState(false);
+  const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [unreadOnly, setUnreadOnly] = React.useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = React.useState(false);
@@ -86,6 +102,20 @@ export default function AdminMessagesPage() {
     } catch {
       if (!silent) toast({ type: "error", title: "Gagal memuat daftar percakapan" });
     } finally { if (!silent) setIsLoadingList(false); }
+  }, [toast]);
+
+  const fetchArchivedMessages = React.useCallback(async () => {
+    setIsLoadingArchive(true);
+    try {
+      const response = await fetch("/api/admin/messages/archived", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memuat arsip pesan");
+      setArchivedMessages(data.threads || []);
+    } catch (error) {
+      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memuat arsip pesan" });
+    } finally {
+      setIsLoadingArchive(false);
+    }
   }, [toast]);
 
   const fetchThread = React.useCallback(async (customerId: string, silent = false) => {
@@ -177,19 +207,39 @@ export default function AdminMessagesPage() {
     try {
       const response = await fetch(`/api/admin/messages/${deleteTarget}`, { method: "DELETE" });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal menghapus pesan");
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal mengarsipkan pesan");
       setContext((current) => current ? { ...current, messages: current.messages.filter((message) => message.id !== deleteTarget) } : current);
       void fetchConversations(true);
     } catch (error) { toast({ type: "error", title: error instanceof Error ? error.message : "Gagal menghapus pesan" }); }
     finally { setIsDeletingMsg(false); setDeleteTarget(null); }
   };
+  const handleRestoreArchived = async (customerId: string) => {
+    setRestoringId(customerId);
+    try {
+      const response = await fetch("/api/admin/messages/archived", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal memulihkan percakapan");
+      setArchivedMessages((current) => current.filter((thread) => thread.customerId !== customerId));
+      void fetchConversations(true);
+      toast({ type: "success", title: `Percakapan dipulihkan · ${data.restoredCount || 0} pesan` });
+    } catch (error) {
+      toast({ type: "error", title: error instanceof Error ? error.message : "Gagal memulihkan percakapan" });
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
   const handleClearThread = async () => {
     if (!selected) return; setIsClearingThread(true);
     try {
       const response = await fetch(`/api/admin/messages?customerId=${encodeURIComponent(selected.customerId)}`, { method: "DELETE" });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal menghapus percakapan");
-      setSelected(null); setContext(null); setConversations((current) => current.filter((item) => item.customerId !== selected.customerId)); toast({ type: "success", title: "Percakapan dihapus" });
+      if (!response.ok || !data.success) throw new Error(data.error?.message || "Gagal mengarsipkan percakapan");
+      setSelected(null); setContext(null); setConversations((current) => current.filter((item) => item.customerId !== selected.customerId)); toast({ type: "success", title: "Percakapan diarsipkan" });
     } catch (error) { toast({ type: "error", title: error instanceof Error ? error.message : "Gagal menghapus percakapan" }); }
     finally { setIsClearingThread(false); setConfirmClearThread(false); }
   };
@@ -201,8 +251,48 @@ export default function AdminMessagesPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-black uppercase tracking-[0.18em] text-primary">Customer Communication</p><h1 className="mt-1 text-2xl font-black tracking-tight text-dark dark:text-white">Pesan</h1><p className="mt-1 text-sm text-dark-500 dark:text-slate-400">Pusat komunikasi pelanggan dengan konteks akun, pesanan, dan keuangan.</p></div>
-        <div className="rounded-2xl border border-dark-100 bg-white px-4 py-3 text-xs font-semibold text-dark-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"><span className="font-black text-dark dark:text-white">{conversations.length}</span> percakapan · refresh otomatis</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="rounded-2xl border border-dark-100 bg-white px-4 py-3 text-xs font-semibold text-dark-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"><span className="font-black text-dark dark:text-white">{conversations.length}</span> percakapan · refresh otomatis</div>
+          <button type="button" onClick={() => { const next = !isArchiveOpen; setIsArchiveOpen(next); if (next) void fetchArchivedMessages(); }} className={cn("inline-flex items-center gap-2 rounded-xl border px-3.5 py-3 text-xs font-bold transition", isArchiveOpen ? "border-primary bg-primary/10 text-primary" : "border-dark-100 bg-white text-dark-600 hover:border-primary/30 hover:text-primary dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300")}>
+            <Archive className="h-4 w-4" /> {isArchiveOpen ? "Tutup arsip" : "Arsip pesan"}
+          </button>
+        </div>
       </header>
+
+      {isArchiveOpen && (
+        <section className="overflow-hidden rounded-2xl border border-dark-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-100 px-4 py-3 dark:border-slate-800">
+            <div>
+              <h2 className="text-sm font-black text-dark dark:text-white">Arsip pesan</h2>
+              <p className="mt-0.5 text-xs text-dark-500 dark:text-slate-400">Percakapan dikelompokkan per pelanggan. Pemulihan mengembalikan seluruh pesan yang diarsipkan pada thread tersebut.</p>
+            </div>
+            <button type="button" onClick={() => void fetchArchivedMessages()} disabled={isLoadingArchive} className="rounded-lg border border-dark-200 px-3 py-2 text-xs font-bold text-dark-600 hover:border-primary/30 hover:text-primary disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
+              {isLoadingArchive ? "Memuat…" : "Muat ulang"}
+            </button>
+          </div>
+          {isLoadingArchive ? (
+            <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+          ) : archivedMessages.length === 0 ? (
+            <div className="px-5 py-10 text-center text-sm text-dark-500 dark:text-slate-400">Tidak ada pesan yang diarsipkan.</div>
+          ) : (
+            <div className="divide-y divide-dark-100 dark:divide-slate-800">
+              {archivedMessages.map((thread) => (
+                <div key={thread.customerId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-dark-800 dark:text-slate-100">{thread.customerName}<span className="ml-2 font-normal text-dark-400">{thread.customerEmail}</span></p>
+                    <p className="mt-1 line-clamp-2 text-sm text-dark-600 dark:text-slate-300">{thread.lastMessage}</p>
+                    <p className="mt-1 text-[10px] text-dark-400">{thread.messageCount} pesan · Aktivitas {formatDate(thread.latestMessageAt)} · Diarsipkan {thread.archivedAt ? formatDate(thread.archivedAt) : "—"}</p>
+                  </div>
+                  <button type="button" onClick={() => void handleRestoreArchived(thread.customerId)} disabled={restoringId === thread.customerId} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs font-bold text-primary transition hover:bg-primary/10 disabled:opacity-50">
+                    {restoringId === thread.customerId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
+                    Pulihkan percakapan
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid overflow-hidden rounded-[26px] border border-dark-100 bg-white shadow-[0_18px_55px_rgba(15,23,42,.06)] dark:border-slate-800 dark:bg-slate-950 lg:grid-cols-[320px_minmax(0,1fr)_290px]" style={{ minHeight: "calc(100vh - 265px)" }}>
         <aside className={cn("flex-col border-dark-100 dark:border-slate-800 lg:flex lg:border-r", selected ? "hidden lg:flex" : "flex")}>
@@ -219,11 +309,11 @@ export default function AdminMessagesPage() {
           {!selected ? <div className="flex h-full min-h-[560px] items-center justify-center px-8 text-center"><div><Headset className="mx-auto h-12 w-12 text-dark-300 dark:text-slate-700" /><h2 className="mt-4 text-lg font-black text-dark dark:text-white">Pilih percakapan</h2><p className="mt-1 max-w-sm text-sm leading-6 text-dark-500 dark:text-slate-400">Pilih pelanggan untuk melihat percakapan, order, role, dan ringkasan keuangannya dalam satu layar.</p></div></div> : <>
             <div className="flex items-center justify-between gap-3 border-b border-dark-100 px-4 py-3 dark:border-slate-800">
               <div className="flex min-w-0 items-center gap-2"><button className="rounded-lg p-1.5 text-dark-500 hover:bg-dark-100 dark:hover:bg-slate-900 lg:hidden" onClick={closeConversation} aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></button><div className="min-w-0"><p className="truncate font-black text-dark dark:text-white">{customer?.name || selected.customerName}</p><p className="truncate text-xs text-dark-500 dark:text-slate-400">{customer?.email || selected.customerEmail}</p></div></div>
-              <div className="flex items-center gap-1"><button type="button" onClick={() => setQuickReplyOpen((open) => !open)} className="hidden rounded-xl border border-dark-200 px-3 py-2 text-xs font-bold text-dark-600 hover:bg-dark-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900 sm:inline-flex">Balasan cepat</button><button type="button" onClick={() => setConfirmClearThread(true)} className="flex h-9 w-9 items-center justify-center rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30" aria-label="Hapus percakapan"><Trash className="h-4 w-4" /></button></div>
+              <div className="flex items-center gap-1"><button type="button" onClick={() => setQuickReplyOpen((open) => !open)} className="hidden rounded-xl border border-dark-200 px-3 py-2 text-xs font-bold text-dark-600 hover:bg-dark-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900 sm:inline-flex">Balasan cepat</button><button type="button" onClick={() => setConfirmClearThread(true)} className="flex h-9 w-9 items-center justify-center rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30" aria-label="Arsipkan percakapan"><Trash className="h-4 w-4" /></button></div>
             </div>
             {quickReplyOpen && <div className="border-b border-dark-100 bg-dark-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/70"><div className="grid gap-2 sm:grid-cols-2">{QUICK_REPLIES.map((reply) => <button key={reply} type="button" onClick={() => { setDraft(reply); setQuickReplyOpen(false); }} className="rounded-xl border border-dark-100 bg-white px-3 py-2.5 text-left text-xs font-medium leading-5 text-dark-700 hover:border-primary/30 hover:bg-primary/[0.03] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">{reply}</button>)}</div></div>}
             <div className="min-h-0 flex-1 overflow-y-auto bg-dark-50/40 p-4 dark:bg-[#070b14]">
-              {isLoadingThread ? <div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : thread.length === 0 ? <div className="flex h-full items-center justify-center text-center"><div><MessageSquare className="mx-auto h-9 w-9 text-dark-300 dark:text-slate-700" /><p className="mt-3 font-bold text-dark dark:text-white">Percakapan baru</p><p className="mt-1 text-sm text-dark-500 dark:text-slate-400">Mulai percakapan dengan pelanggan ini.</p></div></div> : <div className="space-y-2">{thread.map((message) => { const editing = editingId === message.id; return <div key={message.id} className={cn("group flex items-end gap-1.5", message.isMine ? "justify-end" : "justify-start")}><div className={cn("max-w-[78%] rounded-2xl px-4 py-2.5 shadow-sm", message.isMine ? "rounded-br-sm bg-primary text-white" : "rounded-bl-sm border border-dark-100 bg-white text-dark-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100")}>{message.orderNumber && <Link href={`/admin/orders/${message.orderId}`} className={cn("mb-1 inline-flex items-center gap-1 text-[10px] font-black", message.isMine ? "text-white/80" : "text-primary")}>Pesanan {message.orderNumber}<ChevronRight className="h-3 w-3" /></Link>}{editing ? <div className="space-y-2"><textarea value={editDraft} onChange={(event) => setEditDraft(event.target.value)} rows={3} className="w-full resize-none rounded-lg border-0 bg-white/15 px-2 py-1.5 text-sm text-white outline-none ring-1 ring-white/20" autoFocus /><div className="flex justify-end gap-1"><button type="button" onClick={() => { setEditingId(null); setEditDraft(""); }} className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20" aria-label="Batal"><X className="mx-auto h-3.5 w-3.5" /></button><button type="button" onClick={() => void saveEdit(message.id)} className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20" aria-label="Simpan"><Check className="mx-auto h-3.5 w-3.5" /></button></div></div> : <><p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p><p className={cn("mt-1 text-right text-[10px]", message.isMine ? "text-white/65" : "text-dark-400 dark:text-slate-500")}>{formatTime(message.createdAt)}</p></> }</div>{message.isMine && !editing && <div className="hidden shrink-0 gap-0.5 pb-1 group-hover:flex"><button type="button" onClick={() => { setEditingId(message.id); setEditDraft(message.content); }} className="rounded-lg p-1.5 text-dark-400 hover:bg-dark-100 dark:hover:bg-slate-800" aria-label="Edit pesan"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setDeleteTarget(message.id)} className="rounded-lg p-1.5 text-dark-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30" aria-label="Hapus pesan"><Trash2 className="h-3.5 w-3.5" /></button></div>}</div>; })}<div ref={bottomRef} /></div>}
+              {isLoadingThread ? <div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : thread.length === 0 ? <div className="flex h-full items-center justify-center text-center"><div><MessageSquare className="mx-auto h-9 w-9 text-dark-300 dark:text-slate-700" /><p className="mt-3 font-bold text-dark dark:text-white">Percakapan baru</p><p className="mt-1 text-sm text-dark-500 dark:text-slate-400">Mulai percakapan dengan pelanggan ini.</p></div></div> : <div className="space-y-2">{thread.map((message) => { const editing = editingId === message.id; return <div key={message.id} className={cn("group flex items-end gap-1.5", message.isMine ? "justify-end" : "justify-start")}><div className={cn("max-w-[78%] rounded-2xl px-4 py-2.5 shadow-sm", message.isMine ? "rounded-br-sm bg-primary text-white" : "rounded-bl-sm border border-dark-100 bg-white text-dark-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100")}>{message.orderNumber && <Link href={`/admin/orders/${message.orderId}`} className={cn("mb-1 inline-flex items-center gap-1 text-[10px] font-black", message.isMine ? "text-white/80" : "text-primary")}>Pesanan {message.orderNumber}<ChevronRight className="h-3 w-3" /></Link>}{editing ? <div className="space-y-2"><textarea value={editDraft} onChange={(event) => setEditDraft(event.target.value)} rows={3} className="w-full resize-none rounded-lg border-0 bg-white/15 px-2 py-1.5 text-sm text-white outline-none ring-1 ring-white/20" autoFocus /><div className="flex justify-end gap-1"><button type="button" onClick={() => { setEditingId(null); setEditDraft(""); }} className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20" aria-label="Batal"><X className="mx-auto h-3.5 w-3.5" /></button><button type="button" onClick={() => void saveEdit(message.id)} className="h-7 w-7 rounded-md bg-white/10 hover:bg-white/20" aria-label="Simpan"><Check className="mx-auto h-3.5 w-3.5" /></button></div></div> : <><p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p><p className={cn("mt-1 text-right text-[10px]", message.isMine ? "text-white/65" : "text-dark-400 dark:text-slate-500")}>{formatTime(message.createdAt)}</p></> }</div>{message.isMine && !editing && <div className="hidden shrink-0 gap-0.5 pb-1 group-hover:flex"><button type="button" onClick={() => { setEditingId(message.id); setEditDraft(message.content); }} className="rounded-lg p-1.5 text-dark-400 hover:bg-dark-100 dark:hover:bg-slate-800" aria-label="Edit pesan"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => setDeleteTarget(message.id)} className="rounded-lg p-1.5 text-dark-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30" aria-label="Arsipkan pesan"><Trash2 className="h-3.5 w-3.5" /></button></div>}</div>; })}<div ref={bottomRef} /></div>}
             </div>
             <div className="border-t border-dark-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"><div className="mb-2 flex items-center gap-2"><select value={selectedOrderId} onChange={(event) => setSelectedOrderId(event.target.value)} className="max-w-full rounded-lg border border-dark-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-dark-600 outline-none focus:border-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><option value="">Tanpa konteks pesanan</option>{(context?.customerOrders || []).map((order) => <option key={order.id} value={order.id}>{order.orderNumber}</option>)}</select>{selectedOrderId && <span className="text-[10px] font-semibold text-primary">Balasan akan ditautkan ke pesanan</span>}</div><div className="flex items-end gap-2 rounded-2xl border border-dark-200 bg-dark-50 p-2 dark:border-slate-700 dark:bg-slate-900"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleKeyDown} rows={1} placeholder="Tulis balasan… Enter untuk kirim, Shift+Enter untuk baris baru" className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm text-dark-900 outline-none placeholder:text-dark-400 dark:text-slate-100 dark:placeholder:text-slate-500" /><button type="button" onClick={() => void handleSend()} disabled={isSending || !draft.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition hover:bg-primary-dark disabled:opacity-40" aria-label="Kirim balasan">{isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button></div></div>
           </>}
@@ -239,8 +329,8 @@ export default function AdminMessagesPage() {
         </aside>
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title="Hapus pesan ini?" description="Pesan akan dihapus permanen." confirmLabel="Hapus" variant="danger" isLoading={isDeletingMsg} onConfirm={handleDeleteMessage} onCancel={() => setDeleteTarget(null)} />
-      <ConfirmDialog open={confirmClearThread} title="Hapus percakapan ini?" description={`Seluruh riwayat percakapan dengan ${customer?.name || selected?.customerName || "pelanggan ini"} akan dihapus permanen dan tidak bisa dikembalikan.`} confirmLabel="Hapus Percakapan" variant="danger" isLoading={isClearingThread} onConfirm={handleClearThread} onCancel={() => setConfirmClearThread(false)} />
+      <ConfirmDialog open={!!deleteTarget} title="Arsipkan pesan ini?" description="Pesan disembunyikan dari percakapan aktif, tetapi tetap disimpan untuk retensi dan audit." confirmLabel="Arsipkan" variant="danger" isLoading={isDeletingMsg} onConfirm={handleDeleteMessage} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={confirmClearThread} title="Arsipkan percakapan ini?" description={`Seluruh riwayat percakapan dengan ${customer?.name || selected?.customerName || "pelanggan ini"} akan disembunyikan dari inbox aktif. Riwayat tetap tersimpan untuk retensi dan audit.`} confirmLabel="Arsipkan Percakapan" variant="danger" isLoading={isClearingThread} onConfirm={handleClearThread} onCancel={() => setConfirmClearThread(false)} />
     </div>
   );
 }

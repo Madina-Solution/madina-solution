@@ -92,7 +92,7 @@ export default function AdminNavigationPage() {
     try {
       const res = await fetch(`/api/admin/navigation/${deleteTarget}`, { method: "DELETE" });
       const data = await res.json();
-      if (data.success) { toast({ type: "success", title: "Menu dihapus" }); await fetchData(); }
+      if (data.success) { toast({ type: "success", title: "Menu dinonaktifkan" }); await fetchData(); }
       else toast({ type: "error", title: data.error?.message || "Gagal menghapus" });
     } catch { toast({ type: "error", title: "Terjadi kesalahan" }); }
     finally { setIsDeleting(false); setDeleteTarget(null); }
@@ -246,7 +246,7 @@ export default function AdminNavigationPage() {
         )}
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title="Hapus menu ini?" description="Menu akan langsung hilang dari Mega Menu desktop maupun Menu mobile." confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title="Nonaktifkan menu ini?" description="Menu langsung disembunyikan dari Mega Menu desktop dan navigasi mobile. Data tetap tersimpan dan dapat diaktifkan kembali." confirmLabel="Nonaktifkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

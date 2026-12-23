@@ -1,0 +1,93 @@
+name: Web CI
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "tsconfig.json"
+      - "postcss.config.mjs"
+      - ".github/workflows/**"
+      - "docs/**"
+  push:
+    branches: [main, "rebuild/**"]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "tsconfig.json"
+      - "postcss.config.mjs"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-quality:
+    name: Typecheck, lint and application contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Navigation and integrity contracts
+        run: |
+          npm run validate:navigation
+          npm run validate:integrity
+
+      - name: Access, persistence and commerce contracts
+        run: |
+          npm run validate:access
+          npm run validate:persistence
+          npm run validate:crud
+          npm run validate:api-security
+          npm run validate:commerce
+          npm run validate:customer-context
+
+      - name: UI, media and runtime contracts
+        run: |
+          npm run validate:ui
+          npm run validate:media
+          npm run validate:runtime
+
+      - name: SEO, i18n and structured data contracts
+        run: |
+          npm run validate:seo
+          npm run validate:i18n
+          npm run validate:structured-data
+
+      - name: Social auth and security contracts
+        run: |
+          npm run validate:social-auth
+          npm run validate:security-scale
+
+      - name: Production build
+        run: npm run build

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +39,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -88,6 +91,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.madinasolution.android.account.AccountSheetContent
+import com.madinasolution.android.account.AuthViewModel
+import com.madinasolution.android.cart.CartSheetContent
+import com.madinasolution.android.cart.CartViewModel
+import com.madinasolution.android.cart.NativeConfigurator
 import com.madinasolution.android.catalog.CatalogState
 import com.madinasolution.android.catalog.CatalogDetailState
 import com.madinasolution.android.catalog.CatalogViewModel
@@ -140,8 +148,14 @@ private fun MadinaTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
+private fun CatalogScreen(
+    viewModel: CatalogViewModel = hiltViewModel(),
+    authViewModel: AuthViewModel = hiltViewModel(),
+    cartViewModel: CartViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val accountState by authViewModel.state.collectAsStateWithLifecycle()
+    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
     val detailState by viewModel.detail.collectAsStateWithLifecycle()
@@ -151,6 +165,8 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     var selected by remember { mutableStateOf<CatalogItem?>(null) }
+    var showAccountSheet by remember { mutableStateOf(false) }
+    var showCartSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -165,6 +181,18 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                     }
                 } },
                 actions = {
+                    IconButton(
+                        onClick = { selected = null; showAccountSheet = false; showCartSheet = true },
+                        modifier = Modifier.semantics { contentDescription = "Keranjang belanja" },
+                    ) {
+                        Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(
+                        onClick = { selected = null; showCartSheet = false; showAccountSheet = true },
+                        modifier = Modifier.semantics { contentDescription = "Akun pelanggan" },
+                    ) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                     IconButton(onClick = { openSupport(context, supportWhatsApp) }, modifier = Modifier.semantics { contentDescription = "Hubungi Madina Solution" }) {
                         Icon(Icons.Outlined.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
@@ -253,6 +281,7 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                 } else {
                     items(content.items, key = { "${it.kind}-${it.id}" }) { item ->
                         CatalogCard(item, onClick = {
+                            showAccountSheet = false
                             selected = item
                             viewModel.loadDetail(item)
                         })
@@ -278,6 +307,49 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
         }
         }
     }
+    if (showAccountSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAccountSheet = false; authViewModel.clearError() },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            AccountSheetContent(
+                state = accountState,
+                onLogin = authViewModel::login,
+                onRegister = authViewModel::register,
+                onLogout = authViewModel::logout,
+                onRefresh = authViewModel::refresh,
+                onClearError = authViewModel::clearError,
+            )
+        }
+    }
+
+    if (showCartSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showCartSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            CartSheetContent(
+                state = cartState,
+                isAuthenticated = accountState.user != null,
+                initialCustomerName = accountState.user?.name,
+                initialCustomerEmail = accountState.user?.email,
+                initialCustomerPhone = accountState.user?.phone,
+                onUpdateQuantity = cartViewModel::updateQuantity,
+                onRemoveItem = cartViewModel::removeItem,
+                onClearCart = cartViewModel::clearCart,
+                onSetDeliveryMethod = cartViewModel::setDeliveryMethod,
+                onSetShippingMethod = cartViewModel::setShippingMethod,
+                onSetPaymentMethod = cartViewModel::setPaymentMethod,
+                onCouponInput = cartViewModel::updateCouponInput,
+                onApplyCoupon = cartViewModel::applyCoupon,
+                onRemoveCoupon = cartViewModel::removeCoupon,
+                onRetryOptions = cartViewModel::retryOptions,
+                onSubmitOrder = cartViewModel::submitOrder,
+                onDismissOrderResult = cartViewModel::dismissOrderResult,
+            )
+        }
+    }
+
     selected?.let { item ->
         ModalBottomSheet(
             onDismissRequest = { selected = null; viewModel.clearDetail() },
@@ -369,12 +441,33 @@ private fun CatalogScreen(viewModel: CatalogViewModel = hiltViewModel()) {
                 }
                 }
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-                    SupportButton(
-                        "Tanya tentang item ini",
-                        detailSupportNumber,
-                        detail?.name ?: item.name,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
-                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 22.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        detail?.let { detailItem ->
+                            NativeConfigurator(
+                                detail = detailItem,
+                                kind = item.kind,
+                                onAdd = { cartItem ->
+                                    cartViewModel.addItem(cartItem)
+                                    selected = null
+                                    viewModel.clearDetail()
+                                    showCartSheet = true
+                                },
+                            )
+                        }
+                        SupportButton(
+                            "Tanya tentang item ini",
+                            detailSupportNumber,
+                            detail?.name ?: item.name,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

@@ -1,10 +1,16 @@
 # Firebase Social Authentication Setup
 
-## Penyebab umum `auth/internal-error` pada production
+## Provider yang didukung
 
-Untuk Madina Solution, login Google berjalan melalui Firebase Authentication di browser lalu token Firebase diverifikasi oleh server. Jika Vercel belum memiliki variable Firebase `NEXT_PUBLIC_*`, browser akan gagal membangun Firebase Auth. Pastikan variable production sudah diisi sebelum redeploy.
+Madina Solution menggunakan:
+- **Google**
+- **GitHub**
 
-## Required web environment
+Facebook tidak digunakan pada alur login sosial Madina Solution.
+
+Browser melakukan autentikasi melalui Firebase Authentication. Firebase ID token dan token akses OAuth provider dikirim sementara ke endpoint server `POST /api/auth/firebase`. Server memverifikasi tanda tangan, issuer, audience dan waktu autentikasi Firebase, lalu memverifikasi token provider secara langsung sebelum membuat sesi Madina Solution. Token provider tidak disimpan.
+
+## Environment web yang diperlukan
 
 ```env
 NEXT_PUBLIC_FIREBASE_API_KEY=AIza...
@@ -16,46 +22,47 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef
 FIREBASE_PROJECT_ID=PROJECT_ID
 ```
 
-Untuk login Google, minimal `API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, dan `APP_ID` harus benar. `FIREBASE_PROJECT_ID` dipakai server saat memverifikasi ID token. Jangan menaruh secret server ke variable `NEXT_PUBLIC_*`.
+Minimal `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID` dan `NEXT_PUBLIC_FIREBASE_APP_ID` harus benar. `FIREBASE_PROJECT_ID` dipakai server saat memverifikasi ID token. Jangan menaruh secret server dalam variable `NEXT_PUBLIC_*`.
+
+## Firebase Console
+
+1. Firebase Console → Authentication → Sign-in method → **Google** → Enable.
+2. Firebase Console → Authentication → Sign-in method → **GitHub** → Enable.
+3. Pada provider GitHub di Firebase, isi OAuth Client ID dan Client Secret dari GitHub OAuth App.
+4. Salin callback/authorization URL yang ditampilkan Firebase ke pengaturan GitHub OAuth App. Gunakan URL persis dari Firebase Console; jangan menebak callback.
+5. Untuk GitHub, aplikasi meminta scope `user:email`. Server memakai token OAuth sementara untuk memanggil GitHub `GET /user` dan `GET /user/emails`, lalu memilih email terverifikasi dan memeriksa ID akun provider.
+6. Firebase Authentication → Settings → Authorized domains → tambahkan `madinasolution.vercel.app` dan setiap domain production/preview yang memang diizinkan.
+7. Pastikan semua Firebase environment mengacu pada Project ID yang sama.
 
 ## Vercel
 
-Periksa dahulu:
+Periksa variable yang telah ada:
 
 ```bash
 vercel env ls
 ```
 
-Kemudian isi production (ulang untuk preview bila diperlukan):
+Tambahkan atau perbarui variable production melalui Vercel Project Settings atau CLI. Lakukan deployment baru setelah environment berubah; deployment lama tidak menerima perubahan environment secara retroaktif.
 
-```bash
-vercel env add NEXT_PUBLIC_FIREBASE_API_KEY production
-vercel env add NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN production
-vercel env add NEXT_PUBLIC_FIREBASE_PROJECT_ID production
-vercel env add NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET production
-vercel env add NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID production
-vercel env add NEXT_PUBLIC_FIREBASE_APP_ID production
-vercel env add FIREBASE_PROJECT_ID production
-```
+## Verifikasi keamanan provider
 
-Setelah environment berubah, lakukan deploy baru. Variable yang berubah tidak mengubah deployment lama secara retroaktif.
+Server tidak mempercayai field `provider` dari browser begitu saja. Token Firebase harus memiliki:
+- Issuer dan audience yang cocok dengan Firebase Project ID.
+- Algoritma tanda tangan RS256 dan waktu autentikasi yang valid.
+- `firebase.sign_in_provider` yang cocok dengan provider yang diminta: `google.com` atau `github.com`.
+- `firebase.identities` harus memuat ID akun provider yang sama dengan hasil verifikasi token OAuth.
 
-## Firebase Console
+Untuk Google, server memanggil Google OpenID Connect UserInfo endpoint dan mensyaratkan `email_verified: true`. Untuk GitHub, server memanggil `GET /user` dan `GET /user/emails` dengan scope `user:email`, lalu mensyaratkan alamat email yang dipilih memiliki `verified: true`. Ini penting karena Firebase mengklasifikasikan GitHub sebagai provider yang emailnya tidak otomatis dipercaya untuk klaim `email_verified`; jangan menolak semua pengguna GitHub hanya karena klaim Firebase itu bernilai false.
 
-1. Firebase Console → Authentication → Sign-in method → Google → Enable.
-2. Authentication → Settings → Authorized domains → tambahkan `madinasolution.vercel.app` dan domain production lain yang benar-benar digunakan.
-3. Pastikan Project ID di Firebase sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID` dan `FIREBASE_PROJECT_ID`.
-4. Google provider harus menggunakan konfigurasi Web yang sesuai pada project yang sama.
-5. Untuk aplikasi mobile/PWA, redirect-based sign-in dapat menjadi alternatif bila browser memblokir popup.
+Token OAuth provider hanya digunakan untuk verifikasi server-to-server selama permintaan login dan tidak disimpan ke database atau log. Token dengan provider tidak cocok, akun provider yang berbeda, atau tidak memiliki email terverifikasi ditolak. Pengaitan akun tetap harus mengikuti konflik identitas dan kepemilikan email yang telah diverifikasi.
 
 ## Pemeriksaan
 
-Gunakan halaman admin Pengaturan → Status Integrasi. Firebase akan tampil `Aktif` hanya bila variable web utama tersedia di server build.
+Gunakan halaman admin Pengaturan → Status Integrasi untuk memeriksa konfigurasi Firebase web. Pemeriksaan tersebut hanya memastikan environment utama tersedia; lakukan uji login nyata untuk Google dan GitHub secara terpisah.
 
-Error `auth/unauthorized-domain` berarti host belum diizinkan. Error `auth/internal-error` tetap perlu dilihat dari browser console/network setelah variable dan Authorized Domains benar; aplikasi sekarang menampilkan pesan diagnosis yang lebih spesifik.
+- `auth/unauthorized-domain`: domain belum diizinkan oleh Firebase Authentication.
+- `auth/popup-closed-by-user`: jendela login ditutup.
+- `auth/popup-blocked`: browser memblokir jendela login.
+- Token ditolak oleh server: periksa project, callback/provider di Firebase, email yang terverifikasi dan klaim provider.
 
-Aplikasi mempertahankan session PostgreSQL/JWT. Firebase hanya dipakai sebagai identity provider Google/Facebook; ID token kemudian diverifikasi server dan dihubungkan ke user aplikasi.
-
-## Urutan diagnosis Google Login
-
-Karena `auth/internal-error` dapat berasal dari konfigurasi client atau OAuth, lakukan pemeriksaan berurutan: (1) cek `vercel env ls`; (2) cocokkan empat nilai utama Firebase web config dengan project Firebase yang sama; (3) pastikan Google enabled; (4) Firebase Authentication → Settings → Authorized domains berisi `madinasolution.vercel.app`; (5) bila menggunakan custom auth domain, pastikan konfigurasi OAuth/redirect mengikuti domain tersebut; (6) redeploy Vercel setelah variable berubah. Dokumentasi Firebase menyebut Authorized Domains dan validitas API key sebagai penyebab penting untuk error domain/redirect, dan Google sign-in mendukung popup maupun redirect; redirect lebih disarankan pada mobile bila popup tidak cocok.
+Pada browser, Firebase memakai popup. Untuk aplikasi mobile, gunakan alur native Firebase yang sesuai; jangan mengasumsikan session cookie web otomatis tersimpan di OkHttp. Lihat [Android Backend API Gaps](docs/rebuild/ANDROID_BACKEND_API_GAPS.md) untuk desain sesi native dan keterbatasan integrasinya.

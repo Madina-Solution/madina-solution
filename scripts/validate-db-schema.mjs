@@ -30,6 +30,10 @@ const required = [
   ["orders", "payment_method_id"],
   ["orders", "shipping_method_id"],
   ["orders", "payment_proof"],
+  ["orders", "idempotency_key_hash"],
+  ["orders", "idempotency_scope_hash"],
+  ["orders", "idempotency_request_hash"],
+  ["orders", "idempotency_response"],
   ["payments", "provider"],
   ["payments", "status"],
   ["finance_categories", "name"],
@@ -38,6 +42,7 @@ const required = [
   ["finance_transactions", "amount"],
   ["finance_transactions", "transaction_date"],
   ["finance_transactions", "payment_id"],
+  ["messages", "deleted_at"],
 ];
 
 // Derived from DATABASE_URL instead of `inet_server_host()`: on pooled/proxied
@@ -85,7 +90,7 @@ async function main() {
       process.exit(1);
     }
 
-    console.log("Database schema validation passed: required service/product/order configuration columns, B2B pricing table, and payment/shipping method tables, and finance ledger tables exist.");
+    console.log("Database schema validation passed: service/product/order configuration, order idempotency, B2B pricing, payment/shipping methods and finance ledger schema exist.");
   } finally {
     await client.end();
   }

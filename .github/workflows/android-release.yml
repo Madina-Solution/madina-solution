@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Tag or commit to build (must be an approved release ref)
+        description: Semantic version tag (vMAJOR.MINOR.PATCH) whose commit is already merged into main
         required: true
         type: string
 
@@ -27,6 +27,16 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
+
+      - name: Verify release source is merged into main
+        shell: bash
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          EVENT_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          RELEASE_TAG="${INPUT_REF:-$EVENT_REF_NAME}"
+          bash ./ci/verify-release-source.sh "$RELEASE_TAG"
       - name: Set up JDK 17
         uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
         with:

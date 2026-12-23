@@ -5,12 +5,15 @@ import { getEnvStatus, validateEnvironment } from "@/lib/env";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const runtimeEnvironment = process.env.VERCEL_ENV
+    || (process.env.NODE_ENV === "production" ? "production" : "development");
+  const isProductionDeployment = runtimeEnvironment === "production";
   const checks: Record<string, unknown> = {
     status: "ok",
     version: "1.0.0",
-    level: process.env.NODE_ENV === "production" ? "PRODUCTION CANDIDATE" : "DEVELOPMENT",
+    level: isProductionDeployment ? "PRODUCTION" : runtimeEnvironment === "preview" ? "PREVIEW" : "DEVELOPMENT",
     timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || "unknown",
+    environment: runtimeEnvironment,
     iterations: 8,
   };
 
@@ -26,7 +29,7 @@ export async function GET() {
   // Environment config status (booleans only, never values)
   checks.config = getEnvStatus();
   const env = validateEnvironment();
-  if (process.env.NODE_ENV === "production" && !env.valid) {
+  if (isProductionDeployment && !env.valid) {
     checks.status = "degraded";
     checks.environmentValidation = { valid: false, missingCount: env.missing.length };
   } else {
@@ -35,9 +38,9 @@ export async function GET() {
 
   // Provider status
   checks.providers = {
-    payment: process.env.PAYMENT_PROVIDER || (process.env.NODE_ENV === "production" ? "unconfigured" : "mock"),
-    storage: process.env.CLOUDINARY_CLOUD_NAME ? "cloudinary" : (process.env.NODE_ENV === "production" ? "unconfigured" : "local"),
-    email: process.env.EMAIL_PROVIDER || (process.env.NODE_ENV === "production" ? "unconfigured" : "console"),
+    payment: process.env.PAYMENT_PROVIDER || (isProductionDeployment ? "unconfigured" : "mock"),
+    storage: process.env.CLOUDINARY_CLOUD_NAME ? "cloudinary" : (isProductionDeployment ? "unconfigured" : "local"),
+    email: process.env.EMAIL_PROVIDER || (isProductionDeployment ? "unconfigured" : "console"),
   };
 
   const statusCode = checks.status === "ok" ? 200 : 503;

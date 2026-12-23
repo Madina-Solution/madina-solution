@@ -4,12 +4,12 @@ import { eq, asc } from "drizzle-orm";
 import { FAQAccordion } from "./faq-accordion";
 
 export async function FAQ() {
-  const items = await db.select().from(faqs).where(eq(faqs.isActive, true)).orderBy(asc(faqs.order)).limit(6);
+  const items = await db.select().from(faqs).where(eq(faqs.isActive, true)).orderBy(asc(faqs.order)).limit(4);
 
   if (items.length === 0) return null;
 
   return (
-    <section className="bg-dark-50 py-20 lg:py-28">
+    <section className="bg-dark-50 py-16 lg:py-20">
       <div className="mx-auto max-w-4xl px-4 lg:px-6">
         <div className="text-center">
           <span className="text-sm font-semibold uppercase tracking-wider text-primary">FAQ</span>

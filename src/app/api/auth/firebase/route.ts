@@ -18,12 +18,13 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const idToken = typeof body?.idToken === "string" ? body.idToken : "";
-    const provider = body?.provider === "google" || body?.provider === "facebook" ? body.provider : null;
-    if (!idToken || !provider) {
-      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Token dan provider wajib diisi" } }, { status: 400 });
+    const provider = body?.provider === "google" || body?.provider === "github" ? body.provider : null;
+    const providerAccessToken = typeof body?.providerAccessToken === "string" ? body.providerAccessToken : "";
+    if (!idToken || idToken.length > 16_384 || !provider || !providerAccessToken || providerAccessToken.length > 8_192) {
+      return NextResponse.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Token provider tidak valid" } }, { status: 400 });
     }
 
-    const identity = await verifyFirebaseIdToken(idToken);
+    const identity = await verifyFirebaseIdToken(idToken, provider, providerAccessToken);
 
     const byUid = await db.select().from(users).where(eq(users.firebaseUid, identity.uid)).limit(1);
     let user = byUid[0];

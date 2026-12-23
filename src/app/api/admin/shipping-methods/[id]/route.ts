@@ -45,14 +45,11 @@ export async function PATCH(request: NextRequest, context: Ctx) {
 export async function DELETE(request: NextRequest, context: Ctx) {
   try {
     const session = await getSession();
-    if (!session || !hasPermission(session.role, "settings.update")) {
-      return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
-    }
+    if (!session || !hasPermission(session.role, "settings.update")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(shippingMethods).where(eq(shippingMethods.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "SHIPPING_METHOD_DELETED", resource: "shipping_methods", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menghapus metode pengiriman" } }, { status: 500 });
-  }
+    const [deactivated] = await db.update(shippingMethods).set({ isActive: false, updatedAt: new Date() }).where(eq(shippingMethods.id, id)).returning({ id: shippingMethods.id });
+    if (!deactivated) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Metode pengiriman tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "SHIPPING_METHOD_DEACTIVATED", resource: "shipping_methods", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menonaktifkan metode pengiriman" } }, { status: 500 }); }
 }

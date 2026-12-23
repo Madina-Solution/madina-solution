@@ -33,6 +33,13 @@ for (const token of ["metadataBase", "openGraph", "twitter", "manifest", "getSit
 }
 const proxy = fs.readFileSync(path.join(APP, "../proxy.ts"), "utf8");
 if (!proxy.includes("X-Robots-Tag")) failures.push("Private-route X-Robots-Tag missing");
+const robots = fs.readFileSync(path.join(APP, "robots.ts"), "utf8");
+if (!proxy.includes('process.env.VERCEL_ENV === "preview"') || !proxy.includes('"noindex, nofollow, noarchive"')) {
+  failures.push("All preview responses must carry an X-Robots-Tag noindex header");
+}
+if (!robots.includes('process.env.VERCEL_ENV === "preview"') || !robots.includes('disallow: "/"')) {
+  failures.push("Preview robots.txt must disallow the entire site");
+}
 const settingsApi = fs.readFileSync(path.join(APP, "api/admin/settings/route.ts"), "utf8");
 for (const key of ["seo_title", "seo_description", "seo_keywords", "seo_og_image"]) {
   if (!settingsApi.includes(key)) failures.push(`Admin SEO key missing ${key}`);

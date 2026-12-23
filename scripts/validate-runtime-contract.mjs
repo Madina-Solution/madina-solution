@@ -24,6 +24,10 @@ const config = read("next.config.ts");
 if (config.includes("qualities: [75]")) pass("Next Image quality allowlist is explicit");
 else fail("Next Image quality allowlist is missing");
 
+const health = read("src/app/api/health/route.ts");
+if (health.includes("process.env.VERCEL_ENV") && health.includes("runtimeEnvironment") && health.includes('"PREVIEW"')) pass("Health endpoint reports Vercel Preview separately from production");
+else fail("Health endpoint must distinguish Vercel Preview from production");
+
 const manifest = read("src/app/manifest.ts");
 if (manifest.includes("isCustomRasterIcon") && manifest.includes("image/png")) pass("PWA manifest prefers raster app icons");
 else fail("PWA manifest raster icon contract is incomplete");

@@ -46,14 +46,11 @@ export async function PATCH(request: NextRequest, context: Ctx) {
 export async function DELETE(request: NextRequest, context: Ctx) {
   try {
     const session = await getSession();
-    if (!session || !hasPermission(session.role, "settings.update")) {
-      return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
-    }
+    if (!session || !hasPermission(session.role, "settings.update")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(paymentMethods).where(eq(paymentMethods.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "PAYMENT_METHOD_DELETED", resource: "payment_methods", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menghapus metode pembayaran" } }, { status: 500 });
-  }
+    const [deactivated] = await db.update(paymentMethods).set({ isActive: false, updatedAt: new Date() }).where(eq(paymentMethods.id, id)).returning({ id: paymentMethods.id });
+    if (!deactivated) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Metode pembayaran tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "PAYMENT_METHOD_DEACTIVATED", resource: "payment_methods", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menonaktifkan metode pembayaran" } }, { status: 500 }); }
 }

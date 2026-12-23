@@ -18,26 +18,24 @@ function GoogleMark() {
   );
 }
 
-function FacebookMark() {
+function GitHubMark() {
   return (
-    <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1877F2] text-white">
-      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
-        <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.08c0-.87.24-1.46 1.5-1.46h1.61V3.93c-.28-.04-1.24-.12-2.35-.12-2.33 0-3.92 1.42-3.92 4.02V10H7.7v3h2.63v8h3.17Z" />
-      </svg>
-    </span>
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+      <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.75-1.31-3.75-1.31-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.77 2.03 3.03 2.04.1-.7.39-1.18.7-1.45-2.47-.28-5.07-1.24-5.07-5.5 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.06 1.14a10.62 10.62 0 0 1 5.57 0c2.12-1.44 3.06-1.14 3.06-1.14.61 1.53.23 2.67.11 2.95.72.78 1.14 1.77 1.14 2.99 0 4.27-2.6 5.21-5.08 5.49.4.35.75 1.02.75 2.06v3.06c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
+    </svg>
   );
 }
 
 function socialErrorMessage(error: unknown) {
   const code = error instanceof Error ? error.message : "";
   if (code.includes("Firebase Authentication belum dikonfigurasi")) {
-    return "Login Google belum dikonfigurasi lengkap. Periksa environment Firebase di Vercel, lalu redeploy aplikasi.";
+    return "Login sosial belum dikonfigurasi lengkap. Periksa environment Firebase dan provider Google/GitHub, lalu redeploy aplikasi.";
   }
   if (code.includes("auth/unauthorized-domain")) {
     return "Domain website belum diizinkan oleh Firebase Authentication. Tambahkan madinasolution.vercel.app di Firebase Console → Authentication → Settings → Authorized domains.";
   }
   if (code.includes("auth/internal-error")) {
-    return "Firebase mengembalikan internal-error. Periksa Firebase environment, Authorized Domains, provider Google, dan konfigurasi OAuth Web di Google Cloud.";
+    return "Firebase mengembalikan internal-error. Periksa environment Firebase, Authorized Domains, konfigurasi Google/GitHub, dan OAuth Web.";
   }
   if (code.includes("auth/popup-closed-by-user")) return "Jendela login ditutup. Silakan coba lagi.";
   if (code.includes("auth/popup-blocked")) return "Browser memblokir jendela login. Izinkan pop-up untuk melanjutkan.";
@@ -51,10 +49,10 @@ export function SocialAuthButtons({ mode = "login" }: { mode?: "login" | "regist
   const router = useRouter();
   const { toast } = useToast();
   const { refresh } = useAuth();
-  const [loading, setLoading] = React.useState<"google" | "facebook" | null>(null);
+  const [loading, setLoading] = React.useState<"google" | "github" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  const run = async (provider: "google" | "facebook") => {
+  const run = async (provider: "google" | "github") => {
     setLoading(provider);
     setError(null);
     try {
@@ -95,15 +93,15 @@ export function SocialAuthButtons({ mode = "login" }: { mode?: "login" | "regist
       <button
         type="button"
         disabled={busy}
-        onClick={() => void run("facebook")}
-        aria-busy={loading === "facebook"}
+        onClick={() => void run("github")}
+        aria-busy={loading === "github"}
         className="group flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-dark-200 bg-white px-4 text-sm font-semibold text-dark shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-dark-300 hover:bg-dark-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60"
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-dark-100 bg-white shadow-sm transition-transform group-hover:scale-105">
-          {loading === "facebook" ? <Loader2 className="h-5 w-5 animate-spin" /> : <FacebookMark />}
+          {loading === "github" ? <Loader2 className="h-5 w-5 animate-spin" /> : <GitHubMark />}
         </span>
         <span className="flex-1 text-left">
-          {loading === "facebook" ? "Menghubungkan ke Facebook…" : "Lanjutkan dengan Facebook"}
+          {loading === "github" ? "Menghubungkan ke GitHub…" : "Lanjutkan dengan GitHub"}
         </span>
       </button>
 

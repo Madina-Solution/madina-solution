@@ -94,8 +94,8 @@ export default function AdminPaymentMethodsPage() {
     try {
       const r = await fetch(`/api/admin/payment-methods/${deleteTarget.id}`, { method: "DELETE" });
       const d = await r.json();
-      if (d.success) { toast({ type: "success", title: "Metode pembayaran dihapus" }); fetchData(); }
-      else toast({ type: "error", title: d.error?.message || "Gagal menghapus (mungkin masih dipakai di pesanan lama)" });
+      if (d.success) { toast({ type: "success", title: "Metode pembayaran dinonaktifkan" }); fetchData(); }
+      else toast({ type: "error", title: d.error?.message || "Gagal menonaktifkan metode" });
     } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
   };
 
@@ -183,7 +183,7 @@ export default function AdminPaymentMethodsPage() {
         )}
       </div>
 
-      <ConfirmDialog open={!!deleteTarget} title={`Hapus metode "${deleteTarget?.name}"?`} confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title={`Nonaktifkan metode "${deleteTarget?.name}"?`} confirmLabel="Nonaktifkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

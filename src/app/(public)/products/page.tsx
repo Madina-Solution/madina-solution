@@ -214,6 +214,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           <div className="lg:col-span-3">
             <Suspense fallback={<ProductGridSkeleton />}>
               <ProductGrid
+                key={JSON.stringify(params)}
                 products={productList}
                 currentParams={params}
                 totalCount={productList.length}

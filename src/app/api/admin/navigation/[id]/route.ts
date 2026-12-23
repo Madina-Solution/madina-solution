@@ -52,14 +52,11 @@ export async function PATCH(request: NextRequest, context: Ctx) {
 export async function DELETE(request: NextRequest, context: Ctx) {
   try {
     const session = await getSession();
-    if (!session || !hasPermission(session.role, "content.delete")) {
-      return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
-    }
+    if (!session || !hasPermission(session.role, "content.delete")) return NextResponse.json({ success: false, error: { code: "FORBIDDEN", message: "Akses ditolak" } }, { status: 403 });
     const { id } = await context.params;
-    await db.delete(navigationItems).where(eq(navigationItems.id, id));
-    await db.insert(auditLogs).values({ userId: session.userId, action: "NAVIGATION_ITEM_DELETED", resource: "navigation_items", resourceId: id });
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menghapus menu" } }, { status: 500 });
-  }
+    const [archived] = await db.update(navigationItems).set({ isActive: false, updatedAt: new Date() }).where(eq(navigationItems.id, id)).returning({ id: navigationItems.id });
+    if (!archived) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Menu tidak ditemukan" } }, { status: 404 });
+    await db.insert(auditLogs).values({ userId: session.userId, action: "NAVIGATION_ITEM_DEACTIVATED", resource: "navigation_items", resourceId: id });
+    return NextResponse.json({ success: true, archived: true });
+  } catch { return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menonaktifkan menu" } }, { status: 500 }); }
 }

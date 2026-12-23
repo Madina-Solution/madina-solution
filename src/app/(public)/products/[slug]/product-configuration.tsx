@@ -23,7 +23,7 @@ type Props = {
   unit: string;
   minOrder: number;
   options: ProductOption[];
-  wholesaleTiers?: { minQuantity: number; unitPrice: string }[];
+  wholesaleTiers?: { minQuantity: number; maxQuantity?: number | null; unitPrice: string }[];
 };
 
 export function ProductConfiguration({
@@ -146,13 +146,14 @@ export function ProductConfiguration({
 
   // Calculate price using the highest applicable wholesale tier, then apply product options.
   const effectiveBasePrice = React.useMemo(() => {
-    const tiers = [...wholesaleTiers].filter((tier) => Number.isFinite(Number(tier.unitPrice)) && tier.minQuantity > 0).sort((a, b) => a.minQuantity - b.minQuantity);
-    let price = basePrice;
-    for (const tier of tiers) {
-      if (quantity >= tier.minQuantity) price = Number(tier.unitPrice);
-      else break;
-    }
-    return price;
+    const tiers = [...wholesaleTiers]
+      .filter((tier) => Number.isFinite(Number(tier.unitPrice)) && tier.minQuantity > 0)
+      .sort((a, b) => b.minQuantity - a.minQuantity);
+    const applicable = tiers.find((tier) =>
+      quantity >= tier.minQuantity &&
+      (tier.maxQuantity === undefined || tier.maxQuantity === null || quantity <= tier.maxQuantity),
+    );
+    return applicable ? Number(applicable.unitPrice) : basePrice;
   }, [basePrice, quantity, wholesaleTiers]);
 
   const { unitPrice, subtotal, breakdown } = React.useMemo(() => {

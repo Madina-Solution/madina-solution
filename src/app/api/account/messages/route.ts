@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { messages, users, orders } from "@/db/schema";
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { notify } from "@/lib/notifications/service";
 
@@ -36,7 +36,7 @@ export async function GET() {
       })
       .from(messages)
       .leftJoin(orders, eq(messages.orderId, orders.id))
-      .where(or(eq(messages.senderId, session.userId), eq(messages.receiverId, session.userId)))
+      .where(and(or(eq(messages.senderId, session.userId), eq(messages.receiverId, session.userId)), isNull(messages.deletedAt)))
       .orderBy(asc(messages.createdAt));
 
     // Mark messages sent TO the customer as read now that they've opened the thread.
@@ -60,10 +60,10 @@ export async function DELETE() {
     if (!session) {
       return NextResponse.json({ success: false, error: { code: "UNAUTHORIZED", message: "Silakan login" } }, { status: 401 });
     }
-    await db.delete(messages).where(or(eq(messages.senderId, session.userId), eq(messages.receiverId, session.userId)));
-    return NextResponse.json({ success: true });
+    const archived = await db.update(messages).set({ deletedAt: new Date() }).where(and(or(eq(messages.senderId, session.userId), eq(messages.receiverId, session.userId)), isNull(messages.deletedAt))).returning({ id: messages.id });
+    return NextResponse.json({ success: true, archivedCount: archived.length });
   } catch {
-    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal menghapus percakapan" } }, { status: 500 });
+    return NextResponse.json({ success: false, error: { code: "SERVER_ERROR", message: "Gagal mengarsipkan percakapan" } }, { status: 500 });
   }
 }
 

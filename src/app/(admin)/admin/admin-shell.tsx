@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  WalletCards,
   CircleGauge,
+  WalletCards,
   Package,
   ShoppingCart,
   Users,
@@ -48,60 +48,57 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getAdminRoutePermission } from "@/lib/auth/admin-routes";
 import { NotificationBell } from "@/components/account/notification-bell";
 
-const DASHBOARD_ITEM = { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true };
-const CONTROL_CENTER_ITEM = { href: "/admin/control-center", label: "Control Center", icon: CircleGauge, exact: false };
+const DASHBOARD_ITEM = { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, exact: true };
 
 const NAV_GROUPS = [
   {
-    label: "Commerce",
+    label: "Penjualan",
     items: [
       { href: "/admin/orders", label: "Pesanan", icon: ShoppingCart, exact: false },
-      { href: "/admin/finance", label: "Keuangan", icon: WalletCards, exact: false },
-      { href: "/admin/products", label: "Produk", icon: Package, exact: false },
-      { href: "/admin/categories", label: "Kategori", icon: FolderTree, exact: false },
+      { href: "/admin/customers", label: "Pelanggan", icon: Users, exact: false },
+      { href: "/admin/messages", label: "Pesan", icon: MessageSquare, exact: false },
+      { href: "/admin/reviews", label: "Ulasan", icon: Star, exact: false },
       { href: "/admin/coupons", label: "Kupon", icon: Ticket, exact: false },
-      { href: "/admin/payment-methods", label: "Metode Pembayaran", icon: Landmark, exact: false },
-      { href: "/admin/shipping-methods", label: "Metode Pengiriman", icon: Truck, exact: false },
+      { href: "/admin/shipping-methods", label: "Pengiriman", icon: Truck, exact: false },
     ],
   },
   {
-    label: "Operasional",
+    label: "Katalog & Konten",
+    items: [
+      { href: "/admin/products", label: "Produk", icon: Package, exact: false },
+      { href: "/admin/categories", label: "Kategori", icon: FolderTree, exact: false },
+      { href: "/admin/services", label: "Layanan", icon: Briefcase, exact: false },
+      { href: "/admin/portfolio", label: "Portofolio", icon: Image, exact: false },
+      { href: "/admin/articles", label: "Artikel", icon: FileText, exact: false },
+      { href: "/admin/testimonials", label: "Testimoni", icon: Quote, exact: false },
+      { href: "/admin/faqs", label: "FAQ", icon: HelpCircle, exact: false },
+      { href: "/admin/navigation", label: "Navigasi Website", icon: LayoutGrid, exact: false },
+      { href: "/admin/media", label: "Media", icon: Image, exact: false },
+    ],
+  },
+  {
+    label: "Studio & Produksi",
     items: [
       { href: "/admin/design", label: "Desain", icon: Palette, exact: false },
       { href: "/admin/production", label: "Produksi", icon: Settings, exact: false },
     ],
   },
   {
-    label: "Pelanggan",
+    label: "Keuangan",
     items: [
-      { href: "/admin/customers", label: "Pelanggan", icon: Users, exact: false },
-      { href: "/admin/reviews", label: "Ulasan", icon: Star, exact: false },
-      { href: "/admin/messages", label: "Pesan", icon: MessageSquare, exact: false },
+      { href: "/admin/finance", label: "Keuangan", icon: WalletCards, exact: false },
+      { href: "/admin/payment-methods", label: "Metode Pembayaran", icon: Landmark, exact: false },
     ],
   },
   {
-    label: "Konten",
+    label: "Sistem & Pengaturan",
     items: [
-      { href: "/admin/services", label: "Layanan", icon: Briefcase, exact: false },
-      { href: "/admin/portfolio", label: "Portfolio", icon: Image, exact: false },
-      { href: "/admin/articles", label: "Artikel", icon: FileText, exact: false },
-      { href: "/admin/testimonials", label: "Testimoni", icon: Quote, exact: false },
-      { href: "/admin/faqs", label: "FAQ", icon: HelpCircle, exact: false },
-      { href: "/admin/navigation", label: "Mega Menu", icon: LayoutGrid, exact: false },
-    ],
-  },
-  {
-    label: "Sistem",
-    items: [
-      { href: "/admin/users", label: "Users & Roles", icon: Users, exact: false },
-      { href: "/admin/media", label: "Media", icon: Image, exact: false },
+      { href: "/admin/users", label: "Pengguna & Hak Akses", icon: Users, exact: false },
       { href: "/admin/settings", label: "Pengaturan", icon: Settings, exact: false },
-      { href: "/admin/audit-logs", label: "Audit Log", icon: Shield, exact: false },
+      { href: "/admin/audit-logs", label: "Riwayat Aktivitas", icon: Shield, exact: false },
     ],
   },
 ];
-
-const ADMIN_ROLES = ["super_admin", "admin", "manager", "staff", "designer", "production"];
 
 type ThemeMode = "light" | "dark";
 
@@ -126,7 +123,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
   const searchRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
-    if (!isLoading && (!user || !ADMIN_ROLES.includes(user.role))) router.push("/login");
+    if (!isLoading && (!user || !hasPermission(user.role, "admin.access"))) router.push("/login");
   }, [isLoading, user, router]);
 
   React.useEffect(() => {
@@ -171,7 +168,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
     return <div className="flex min-h-screen items-center justify-center bg-dark-50"><Skeleton className="h-12 w-48" /></div>;
   }
 
-  if (!user || !ADMIN_ROLES.includes(user.role)) return null;
+  if (!user || !hasPermission(user.role, "admin.access")) return null;
 
   const canSee = (href: string) => hasPermission(user.role, getAdminRoutePermission(href));
   const canAccessCurrentRoute = hasPermission(user.role, getAdminRoutePermission(pathname));
@@ -240,28 +237,7 @@ export function AdminShell({ children, siteName, siteLogo = "", siteTagline = "C
                 {!collapsed && pathname === DASHBOARD_ITEM.href && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
               </Link>
             </li>
-            {canSee(CONTROL_CENTER_ITEM.href) && (
-              <li>
-                <Link
-                  href={CONTROL_CENTER_ITEM.href}
-                  onClick={() => setSidebarOpen(false)}
-                  title={collapsed ? CONTROL_CENTER_ITEM.label : undefined}
-                  className={cn(
-                    "group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-semibold transition-colors",
-                    pathname.startsWith(CONTROL_CENTER_ITEM.href)
-                      ? "bg-primary/[0.10] text-primary ring-1 ring-primary/10 dark:bg-primary/15"
-                      : "text-dark-600 hover:bg-dark-50 hover:text-dark-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white",
-                    collapsed && "justify-center px-2"
-                  )}
-                >
-                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl", pathname.startsWith(CONTROL_CENTER_ITEM.href) ? "bg-white text-primary shadow-sm ring-1 ring-primary/10 dark:bg-slate-900" : "bg-transparent group-hover:bg-white dark:group-hover:bg-slate-800")}>
-                    <CONTROL_CENTER_ITEM.icon className="h-[17px] w-[17px]" />
-                  </span>
-                  {!collapsed && <span className="min-w-0 flex-1 truncate">{CONTROL_CENTER_ITEM.label}</span>}
-                  {!collapsed && pathname.startsWith(CONTROL_CENTER_ITEM.href) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
-                </Link>
-              </li>
-            )}
+
           </ul>
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter((item) => canSee(item.href));

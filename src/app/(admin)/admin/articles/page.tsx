@@ -54,7 +54,7 @@ export default function AdminArticlesPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return; setIsDeleting(true);
-    try { const res = await fetch(`/api/admin/articles/${deleteTarget.id}`, { method: "DELETE" }); if ((await res.json()).success) { toast({ type: "success", title: "Artikel dihapus" }); void fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
+    try { const res = await fetch(`/api/admin/articles/${deleteTarget.id}`, { method: "DELETE" }); if ((await res.json()).success) { toast({ type: "success", title: "Artikel diarsipkan" }); void fetchData(); } } catch {} finally { setIsDeleting(false); setDeleteTarget(null); }
   };
 
   const togglePublish = async (id: string, current: boolean) => {
@@ -127,7 +127,7 @@ export default function AdminArticlesPage() {
           ))}</tbody></table></div>
         ) : <div className="flex flex-col items-center justify-center py-16"><FileText className="h-10 w-10 text-dark-300" /><p className="mt-4 font-semibold text-dark">Belum ada artikel</p></div>}
       </div>
-      <ConfirmDialog open={!!deleteTarget} title={`Hapus "${deleteTarget?.title}"?`} description="Artikel akan dihapus permanen." confirmLabel="Hapus" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDialog open={!!deleteTarget} title={`Arsipkan "${deleteTarget?.title}"?`} description="Artikel akan ditarik dari publikasi dan disimpan sebagai draft. Anda dapat menerbitkannya kembali nanti." confirmLabel="Arsipkan" variant="danger" isLoading={isDeleting} onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }
