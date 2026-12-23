@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class CartUiState(
     val items: List<CartItemDraft> = emptyList(),
@@ -48,6 +50,7 @@ class CartViewModel @Inject constructor(
     val state = _state.asStateFlow()
     private var quoteJob: Job? = null
     private var cartInteractedBeforeRestore = false
+    private val cartPersistenceMutex = Mutex()
 
     init {
         restoreAndLoadOptions()
@@ -180,7 +183,7 @@ class CartViewModel @Inject constructor(
         _state.value = _state.value.copy(items = items, error = null)
         viewModelScope.launch {
             try {
-                repository.saveCart(items)
+                cartPersistenceMutex.withLock { repository.saveCart(items) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -275,6 +278,11 @@ class CartViewModel @Inject constructor(
         _state.value = snapshot.copy(isSubmitting = true, error = null)
         viewModelScope.launch {
             try {
+                // Wait for all queued cart writes before creating the key.
+                // saveCart clears any previous key when the payload changes;
+                // the key generated below must therefore be the last write
+                // before the network request and survive an ambiguous retry.
+                cartPersistenceMutex.withLock { repository.saveCart(snapshot.items) }
                 val idempotencyKey = repository.getOrCreateOrderKey()
                 val request = CreateOrderRequest(
                     customer = customer,
