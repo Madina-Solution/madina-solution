@@ -94,7 +94,7 @@ class CartViewModel @Inject constructor(
                     shippingMethodId = selected.shippingMethodId
                         ?: options.shippingMethods.firstOrNull()?.id,
                     paymentMethodId = selected.paymentMethodId
-                        ?: options.paymentMethods.firstOrNull()?.id,
+                        ?: options.paymentMethods.firstOrNull { it.type == "bank_transfer" }?.id,
                     optionsError = null,
                 )
                 refreshQuote()
@@ -137,7 +137,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun setDeliveryMethod(value: String) {
-        if (_state.value.isSubmitting || (value != "pickup" && value != "delivery")) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt || (value != "pickup" && value != "delivery")) return
         _state.value = _state.value.copy(
             deliveryMethod = value,
             error = null,
@@ -181,6 +181,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun retryOptions() {
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         viewModelScope.launch {
             try {
                 val options = repository.loadCheckoutOptions()
