@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import com.madinasolution.core.network.CreateOrderRequest
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -115,8 +116,44 @@ class EncryptedCartStore(context: Context) {
     }
 
     @Synchronized
+    fun loadOrderRequest(): CreateOrderRequest? {
+        val encoded = preferences.getString(ORDER_REQUEST_BLOB_KEY, null) ?: return null
+        return runCatching {
+            val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
+            require(encrypted.size > GCM_IV_LENGTH)
+            val iv = encrypted.copyOfRange(0, GCM_IV_LENGTH)
+            val ciphertext = encrypted.copyOfRange(GCM_IV_LENGTH, encrypted.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            val plaintext = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+            json.decodeFromString<CreateOrderRequest>(plaintext)
+        }.getOrElse {
+            preferences.edit()
+                .remove(ORDER_REQUEST_BLOB_KEY)
+                .remove(ORDER_KEY_BLOB_KEY)
+                .commit()
+            null
+        }
+    }
+
+    @Synchronized
+    fun saveOrderRequest(value: CreateOrderRequest) {
+        val plaintext = json.encodeToString(value).toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.iv + cipher.doFinal(plaintext)
+        val encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        check(preferences.edit().putString(ORDER_REQUEST_BLOB_KEY, encoded).commit()) {
+            "Unable to persist encrypted checkout request"
+        }
+    }
+
+    @Synchronized
     fun clearOrderKey() {
-        preferences.edit().remove(ORDER_KEY_BLOB_KEY).commit()
+        preferences.edit()
+            .remove(ORDER_KEY_BLOB_KEY)
+            .remove(ORDER_REQUEST_BLOB_KEY)
+            .commit()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -148,6 +185,7 @@ class EncryptedCartStore(context: Context) {
         const val PREFERENCES_NAME = "madina_secure_cart"
         const val CART_BLOB_KEY = "encrypted_cart_blob"
         const val ORDER_KEY_BLOB_KEY = "encrypted_order_key_blob"
+        const val ORDER_REQUEST_BLOB_KEY = "encrypted_order_request_blob"
         const val KEY_ALIAS = "madina_solution_cart_key"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
