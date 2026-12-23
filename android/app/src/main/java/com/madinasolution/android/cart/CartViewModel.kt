@@ -109,7 +109,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun addItem(item: CartItemDraft) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         val current = _state.value.items
         if (current.size >= MAX_CART_LINES) {
             _state.value = _state.value.copy(error = "Keranjang dibatasi maksimal $MAX_CART_LINES item.")
@@ -120,19 +120,19 @@ class CartViewModel @Inject constructor(
     }
 
     fun updateQuantity(lineId: String, quantity: Int) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         val item = _state.value.items.firstOrNull { it.lineId == lineId } ?: return
         if (quantity < item.minOrder || quantity > MAX_QUANTITY) return
         updateItems(_state.value.items.map { if (it.lineId == lineId) it.copy(quantity = quantity) else it })
     }
 
     fun removeItem(lineId: String) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         updateItems(_state.value.items.filterNot { it.lineId == lineId })
     }
 
     fun clearCart() {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         updateItems(emptyList())
     }
 
@@ -146,14 +146,14 @@ class CartViewModel @Inject constructor(
     }
 
     fun setShippingMethod(id: String) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         if (_state.value.checkoutOptions?.shippingMethods?.none { it.id == id } != false) return
         _state.value = _state.value.copy(shippingMethodId = id, error = null)
         refreshQuote()
     }
 
     fun setPaymentMethod(id: String) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         val selected = _state.value.checkoutOptions?.paymentMethods?.firstOrNull { it.id == id } ?: return
         // Native gateway initiation does not yet have a server-side payment
         // idempotency contract. Bank transfer is created in the order
@@ -163,19 +163,19 @@ class CartViewModel @Inject constructor(
     }
 
     fun updateCouponInput(value: String) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         _state.value = _state.value.copy(couponInput = value.take(50))
     }
 
     fun applyCoupon() {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         val code = _state.value.couponInput.trim().uppercase()
         _state.value = _state.value.copy(appliedCouponCode = code.ifBlank { null }, error = null)
         refreshQuote()
     }
 
     fun removeCoupon() {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         _state.value = _state.value.copy(appliedCouponCode = null, couponInput = "", error = null)
         refreshQuote()
     }
@@ -200,7 +200,7 @@ class CartViewModel @Inject constructor(
     }
 
     private fun updateItems(items: List<CartItemDraft>) {
-        if (_state.value.isSubmitting) return
+        if (_state.value.isSubmitting || _state.value.hasPendingOrderAttempt) return
         cartInteractedBeforeRestore = true
         val revision = ++cartPersistenceRevision
         _state.value = _state.value.copy(items = items, error = null)
