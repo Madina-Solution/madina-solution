@@ -7,6 +7,11 @@ on:
         description: Confirm the configured URL points to an isolated staging database, never production
         required: true
         type: boolean
+      preflight_only:
+        description: Inspect migration, constraint, and index metadata without running the schema contract
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -35,7 +40,16 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Inspect staging metadata in a read-only transaction
+        if: inputs.preflight_only == true
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "STAGING_DATABASE_URL is missing from the protected staging-db-audit environment"; exit 1; }
+          node scripts/audit-db-preflight.mjs
+
       - name: Validate required schema using staging-only connection
+        if: inputs.preflight_only != true
         env:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: |
