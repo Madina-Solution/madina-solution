@@ -348,7 +348,10 @@ class CartViewModel @Inject constructor(
                 }
                 val attempt = repository.getOrCreateOrderAttempt(requestedPayload)
                 persistedAttempt = true
-                _state.value = _state.value.copy(hasPendingOrderAttempt = true)
+                _state.value = _state.value.copy(
+                    hasPendingOrderAttempt = true,
+                    pendingOrderRequest = attempt.request,
+                )
 
                 val response = repository.createOrder(attempt.idempotencyKey, attempt.request)
                 if (!response.isSuccessful) {
