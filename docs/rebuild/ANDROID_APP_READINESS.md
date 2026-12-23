@@ -1,9 +1,9 @@
 # Madina Solution Android — Readiness and Delivery Plan
 
-**Status:** Public catalogue MVP; not ready for a transactional production release  
+**Status:** Native catalogue + account + cart + server quote + bank-transfer order submission; not ready for a transactional production release  
 **Repository:** `Madina-Solution/madina-solution`  
 **Branch reviewed:** `rebuild/phase-0-quality-gates`  
-**Source snapshot reviewed:** `dd2e3b844a3332f79335244b81a8cba83242115c`  
+**Source snapshot reviewed:** `381fe4d1f2125b1650be753cbbd409a064819682`  
 **Application ID:** `com.madinasolution.android`  
 **Current Android target SDK:** `36`
 
@@ -22,10 +22,11 @@ The current network layer now contains:
 - `CatalogApi`: `GET /api/v1/catalog` and `GET /api/v1/catalog/{kind}/{slug}`.
 - `CheckoutApi`: `GET /api/v1/checkout/options`, returning active payment/shipping methods and decimal-string shipping costs.
 - `OrdersApi`: `POST /api/orders`, requiring `Idempotency-Key`, with request/response DTOs and decimal-string order amounts.
-- `CartRepository`/`CartViewModel`: encrypted local cart restore/save, item quantity/remove operations, shipping/pickup selection, coupon preview and debounced `POST /api/v1/checkout/quote`.
-- `CartSheetContent` and `NativeConfigurator`: add configured product/service lines, display server quote totals and state that the quote is not price-locked.
+- `CartRepository`/`CartViewModel`: encrypted local cart restore/save, item quantity/remove operations, shipping/pickup selection, coupon preview, debounced `POST /api/v1/checkout/quote`, and `POST /api/orders` submission.
+- `CartSheetContent` and `NativeConfigurator`: add configured product/service lines, enter customer/contact and delivery-address data, choose pickup or shipping, choose a bank-transfer method, view server quote, submit the order, and display the created order number plus bank instructions.
+- Order retry protection: the Android app persists the `Idempotency-Key` and the exact `CreateOrderRequest` encrypted with AES-GCM/Android Keystore before network submission. If the response is ambiguous or the process dies, the UI restores the same payload and resubmits it with the same key; checkout edits are locked until the result is known.
 
-All APIs are registered through Hilt. `AuthApi` covers email/password login, registration, current identity and logout. `AccountSheetContent` is connected to `AuthViewModel` and provides a basic sign-in/register/account/logout flow. OkHttp uses a persistent cookie jar that stores only the `madina_session` cookie encrypted with AES-GCM and Android Keystore. Serialization tests cover auth, checkout options, product/service order payloads and decimal-string order responses. Cart and quote UI are now implemented at a basic native level. Remaining work includes file upload, persistent checkout-attempt idempotency in the native flow, customer/address form, payment selection/initiation, order history/tracking and full authenticated device tests.
+All APIs are registered through Hilt. `AuthApi` covers email/password login, registration, current identity and logout. `AccountSheetContent` is connected to `AuthViewModel` and provides a basic sign-in/register/account/logout flow. OkHttp uses a persistent cookie jar that stores only the `madina_session` cookie encrypted with AES-GCM and Android Keystore. The cart, quote, customer/address form and bank-transfer order submit flow are now wired to the backend. Serialization tests cover auth, checkout options, quote, product/service order payloads, pickup without address, bank-transfer instructions and decimal-string order responses. The encrypted order attempt includes the complete request payload and key so an ambiguous retry can replay it after process restart. Remaining work includes native file upload and payment-proof upload, gateway payment initiation, order history/tracking, account profile/address management, Google/GitHub native OAuth, and authenticated device/integration tests.
 
 The user can browse product/service cards, open item details and contact the business through WhatsApp or the website contact page. The app has light/dark theme support. The network client sets connection/read/call timeouts; the application manifest denies cleartext traffic, and the build configuration requires an HTTPS API origin.
 
@@ -35,10 +36,10 @@ The following capabilities are not evidenced in the inspected Android source and
 
 - Customer profile, addresses and account settings.
 - Session refresh/revocation and native Google/GitHub OAuth. The current email/password cookie bridge is seven-day stateless and has not passed process-death/Keystore instrumentation tests.
-- Persistent shopping cart, product option selection and price calculation.
-- Quote/checkout submission and customer confirmation.
-- Payment initiation, payment status and payment callback handling.
-- Order history, order detail, production progress and delivery tracking.
+- Native file upload for required design-file options and payment-proof upload.
+- Automatic gateway initiation, gateway return/deep-link handling, payment status polling and payment callback UX. Android currently submits orders using configured bank transfer only and displays the account instructions returned by the server.
+- Native payment-proof submission. Backend proof route expects an uploaded customer-owned media URL; Android multipart upload is not implemented.
+- Order history/detail, production progress, revisions and delivery tracking.
 - In-app notifications and push notifications.
 - Customer support inbox or authenticated messaging.
 - Offline catalogue cache, retry queue and explicit network recovery behavior.
@@ -153,7 +154,7 @@ Extract each feature when implementation begins. Every feature should own its UI
 
 1. Keep the current catalogue MVP buildable while extracting the screen into maintainable feature files.
 2. Continue agreeing and versioning mobile API contracts with the web backend; catalogue, checkout-options and idempotent order-creation interfaces now exist in `:core:network`.
-3. Test the new email/password login, registration, current-user and logout flow on devices, including process death, seven-day cookie expiry and Keystore invalidation. Then add product/service quote and cart state before checkout UI.
+3. Test login/registration/logout, cart persistence, exact order retry, process death, seven-day cookie expiry and Keystore invalidation on physical devices. Verify that a response-lost order is replayed exactly once. Then complete native file/payment-proof upload and the customer order-history flow.
 4. Expand test coverage beyond the current catalogue formatting test source.
 5. Add Play publishing only after internal QA and privacy/compliance review.
 
@@ -164,14 +165,22 @@ A route-by-route review is recorded in [ANDROID_BACKEND_API_GAPS.md](./ANDROID_B
 - Android networking now exposes catalogue GETs, auth login/register/me/logout, public checkout-options GET and idempotent order-create POST. OkHttp uses an encrypted persistent `CookieJar`; there is no mobile bearer-token/refresh-token flow yet.
 - Web sessions are issued as a seven-day HttpOnly `madina_session` cookie. Android now persists this cookie encrypted with Android Keystore through its OkHttp CookieJar, and the account sheet supports email/password login/register/logout. No server-side refresh/revocation record or native social OAuth flow exists yet.
 - The web social-auth source now targets Google and GitHub. The server verifies the Firebase ID token and signed provider identity, then independently verifies Google email through OIDC UserInfo or GitHub email through `/user/emails` using the short-lived provider access token. Firebase Console GitHub OAuth credentials/callback and real sign-in tests remain operational verification gates; native Android social sign-in is not implemented. Android now has the cookie-based email/password auth network contract.
-- A public active payment/shipping options endpoint and Android Retrofit contract now exist; integration into the customer checkout UI remains future work.
-- Cart validation accepts product IDs only even though order creation accepts products and services.
-- Server-side coupon active/start/end/minimum/usage checks and atomic usage reservation now run inside the order transaction. Order creation also has a required idempotency key and replay response; the Android checkout feature still needs to preserve the key across retries.
+- Public checkout options, shared product/service quote and Android bank-transfer order submit are implemented in source. Gateway initiation and payment-proof upload remain future work.
+- The legacy `/api/cart/validate` endpoint still accepts product IDs only; native quote and order creation use the shared product/service resolver instead.
+- Server-side coupon active/start/end/minimum/usage checks and atomic usage reservation run inside the order transaction. Order creation requires an idempotency key and replay response; Android persists the exact request and key encrypted and reuses both after network/process retries.
 - Checkout-options shipping costs and order-create total/shipping costs are decimal strings in the API and Kotlin DTOs. Some legacy catalog/account/finance endpoints still expose JavaScript numbers; standardize those before native financial comparisons.
 
 An address update hardening change is now included in this branch: `PATCH /api/account/addresses/{id}` validates a strict field whitelist, rejects empty/unknown fields and keeps the owner scope. The new static API-security contract is part of Web CI.
 
-## 9. Explicit non-goals for the current phase
+## 9. Native checkout boundary
+
+- Android currently permits only active `bank_transfer` payment methods. Gateway choices are not selectable from the native cart because the mobile payment-initiation endpoint does not yet expose a native-safe idempotency contract.
+- A created order is not a confirmed payment. The UI displays the bank account/instructions returned by the server and warns that payment confirmation is still pending.
+- Required file-upload options are blocked in the native configurator; customers must complete those file inputs on the website until native multipart upload is implemented.
+- Manual proof submission is not available in native UI yet, even though the backend endpoint exists.
+- The exact checkout payload and idempotency key are stored encrypted; do not clear them after timeout/5xx. They are cleared after a definitive 4xx or successful order response.
+
+## 10. Explicit non-goals for the current phase
 
 - No production database migration or write.
 - No production Vercel configuration change or deployment promotion.
