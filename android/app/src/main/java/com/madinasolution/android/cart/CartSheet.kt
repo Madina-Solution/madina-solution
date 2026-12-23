@@ -89,6 +89,7 @@ fun CartSheetContent(
     val selectedPayment = state.checkoutOptions?.paymentMethods
         ?.firstOrNull { it.id == state.paymentMethodId }
     val supportedPayment = selectedPayment?.type == "bank_transfer"
+    val inputEnabled = !state.isSubmitting && !state.hasPendingOrderAttempt
     val gatewayMethods = state.checkoutOptions?.paymentMethods.orEmpty()
         .filter { it.type == "gateway" }
 
@@ -143,7 +144,7 @@ fun CartSheetContent(
                 )
             }
             if (state.items.isNotEmpty()) {
-                TextButton(onClick = onClearCart) { Text("Kosongkan") }
+                TextButton(onClick = onClearCart, enabled = inputEnabled) { Text("Kosongkan") }
             }
         }
 
@@ -152,7 +153,23 @@ fun CartSheetContent(
             return@Column
         }
 
-        if (state.items.isEmpty()) {
+        if (state.hasPendingOrderAttempt) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Percobaan pesanan belum mendapat jawaban", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Aplikasi menyimpan detail pesanan secara terenkripsi. Tombol di bawah akan mengirim ulang permintaan yang sama dengan kunci yang sama. Data tidak dapat diedit sampai server mengonfirmasi hasilnya.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (state.items.isEmpty() && !state.hasPendingOrderAttempt) {
             Text(
                 "Keranjang masih kosong. Pilih produk atau layanan dari katalog untuk memulai.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -188,7 +205,7 @@ fun CartSheetContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             TextButton(
                                 onClick = { onUpdateQuantity(item.lineId, item.quantity - 1) },
-                                enabled = item.quantity > item.minOrder,
+                                enabled = inputEnabled && item.quantity > item.minOrder,
                             ) { Text("−") }
                             Text(
                                 "${item.quantity} ${item.unit}",
@@ -198,10 +215,10 @@ fun CartSheetContent(
                             )
                             TextButton(
                                 onClick = { onUpdateQuantity(item.lineId, item.quantity + 1) },
-                                enabled = item.quantity < 1_000_000,
+                                enabled = inputEnabled && item.quantity < 1_000_000,
                             ) { Text("+") }
                         }
-                        TextButton(onClick = { onRemoveItem(item.lineId) }) { Text("Hapus") }
+                        TextButton(onClick = { onRemoveItem(item.lineId) }, enabled = inputEnabled) { Text("Hapus") }
                     }
                     quoteItem?.let {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -220,6 +237,7 @@ fun CartSheetContent(
             label = { Text("Nama lengkap") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
+            enabled = inputEnabled,
         )
         OutlinedTextField(
             value = customerEmail,
@@ -228,6 +246,7 @@ fun CartSheetContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
+            enabled = inputEnabled,
         )
         OutlinedTextField(
             value = customerPhone,
@@ -236,6 +255,7 @@ fun CartSheetContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth(),
+            enabled = inputEnabled,
         )
         OutlinedTextField(
             value = customerWhatsapp,
@@ -244,6 +264,7 @@ fun CartSheetContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth(),
+            enabled = inputEnabled,
         )
         if (isAuthenticated) {
             Text(
@@ -264,11 +285,13 @@ fun CartSheetContent(
             FilterChip(
                 selected = state.deliveryMethod == "pickup",
                 onClick = { onSetDeliveryMethod("pickup") },
+                enabled = inputEnabled,
                 label = { Text("Ambil sendiri") },
             )
             FilterChip(
                 selected = state.deliveryMethod == "delivery",
                 onClick = { onSetDeliveryMethod("delivery") },
+                enabled = inputEnabled,
                 label = { Text("Dikirim") },
             )
         }
@@ -338,6 +361,7 @@ fun CartSheetContent(
                         FilterChip(
                             selected = state.shippingMethodId == method.id,
                             onClick = { onSetShippingMethod(method.id) },
+                            enabled = inputEnabled,
                             label = {
                                 Text(
                                     "${method.name} · ${formatIdr(method.cost)}",
@@ -347,7 +371,7 @@ fun CartSheetContent(
                         )
                     }
                     if (methods.size > 4) {
-                        TextButton(onClick = { showAllShipping = !showAllShipping }) {
+                        TextButton(onClick = { showAllShipping = !showAllShipping }, enabled = inputEnabled) {
                             Text(if (showAllShipping) "Tampilkan lebih sedikit" else "Lihat semua metode")
                         }
                     }
@@ -376,6 +400,7 @@ fun CartSheetContent(
                     FilterChip(
                         selected = state.paymentMethodId == method.id,
                         onClick = { onSetPaymentMethod(method.id) },
+                        enabled = inputEnabled,
                         label = { Text(method.name) },
                     )
                 }
@@ -414,14 +439,14 @@ fun CartSheetContent(
             )
             Button(
                 onClick = onApplyCoupon,
-                enabled = state.couponInput.isNotBlank() && state.appliedCouponCode == null && !state.isQuoting,
+                enabled = inputEnabled && state.couponInput.isNotBlank() && state.appliedCouponCode == null && !state.isQuoting,
                 modifier = Modifier.padding(top = 6.dp),
             ) { Text("Pakai") }
         }
         state.appliedCouponCode?.let { code ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Kupon $code diterapkan", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = onRemoveCoupon) { Text("Hapus kupon") }
+                TextButton(onClick = onRemoveCoupon, enabled = inputEnabled) { Text("Hapus kupon") }
             }
         }
 
@@ -435,7 +460,7 @@ fun CartSheetContent(
 
         state.optionsError?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onRetryOptions) { Text("Muat ulang opsi checkout") }
+            TextButton(onClick = onRetryOptions, enabled = !state.isSubmitting && !state.hasPendingOrderAttempt) { Text("Muat ulang opsi checkout") }
         }
         state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -484,13 +509,16 @@ fun CartSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        val canSubmit = !state.isSubmitting &&
+        val canSubmit = !state.isSubmitting && if (state.hasPendingOrderAttempt) {
+            true
+        } else {
             !state.isQuoting &&
-            state.quote != null &&
-            customerValid &&
-            addressValid &&
-            supportedPayment &&
-            (state.deliveryMethod != "delivery" || state.shippingMethodId != null)
+                state.quote != null &&
+                customerValid &&
+                addressValid &&
+                supportedPayment &&
+                (state.deliveryMethod != "delivery" || state.shippingMethodId != null)
+        }
 
         Button(
             onClick = {
@@ -515,9 +543,10 @@ fun CartSheetContent(
             },
             enabled = canSubmit,
             modifier = Modifier.fillMaxWidth(),
+            enabled = inputEnabled,
         ) {
             if (state.isSubmitting) CircularProgressIndicator()
-            else Text("Buat pesanan")
+            else Text(if (state.hasPendingOrderAttempt) "Kirim ulang pesanan yang sama" else "Buat pesanan")
         }
         Text(
             "Pengiriman dan pembayaran akan divalidasi ulang oleh server. Tombol ini membuat satu pesanan; jangan menekan ulang bila jaringan sedang memproses.",
