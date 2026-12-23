@@ -1,7 +1,7 @@
 # Android Backend Integration — Verified API Matrix
 
-**Review snapshot:** branch `rebuild/phase-0-quality-gates`  
-**Review date:** 2026-12-21  
+**Review snapshot:** branch `rebuild/phase-0-quality-gates`, commit `cd6c3fee89de6ae6851f73275d3b489c4b91dd5a`  
+**Review date:** 2026-12-23  
 **Purpose:** prevent the Android application from implementing flows that the backend does not yet support safely.
 
 This is a source-code review of the current rebuild branch. It is not a live API contract test against a deployed environment. Endpoints below are derived from the route handlers and session implementation in this repository.
