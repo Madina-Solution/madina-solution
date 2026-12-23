@@ -79,6 +79,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "es-toolkit": "1.53.2"
   }
 }
