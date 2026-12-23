@@ -30,6 +30,14 @@ class CartRepository @Inject constructor(
         encryptedCartStore.clearOrderKey()
     }
 
+    /**
+     * Persists the exact payload before submit without invalidating a key
+     * retained from an ambiguous earlier network attempt.
+     */
+    suspend fun persistCartForSubmission(items: List<CartItemDraft>) = withContext(Dispatchers.IO) {
+        encryptedCartStore.save(items)
+    }
+
     suspend fun getOrCreateOrderKey(): String = withContext(Dispatchers.IO) {
         encryptedCartStore.loadOrderKey() ?: UUID.randomUUID().toString().also(encryptedCartStore::saveOrderKey)
     }
