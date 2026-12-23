@@ -330,15 +330,22 @@ private fun CatalogScreen(
         ) {
             CartSheetContent(
                 state = cartState,
+                isAuthenticated = accountState.user != null,
+                initialCustomerName = accountState.user?.name,
+                initialCustomerEmail = accountState.user?.email,
+                initialCustomerPhone = accountState.user?.phone,
                 onUpdateQuantity = cartViewModel::updateQuantity,
                 onRemoveItem = cartViewModel::removeItem,
                 onClearCart = cartViewModel::clearCart,
                 onSetDeliveryMethod = cartViewModel::setDeliveryMethod,
                 onSetShippingMethod = cartViewModel::setShippingMethod,
+                onSetPaymentMethod = cartViewModel::setPaymentMethod,
                 onCouponInput = cartViewModel::updateCouponInput,
                 onApplyCoupon = cartViewModel::applyCoupon,
                 onRemoveCoupon = cartViewModel::removeCoupon,
                 onRetryOptions = cartViewModel::retryOptions,
+                onSubmitOrder = cartViewModel::submitOrder,
+                onDismissOrderResult = cartViewModel::dismissOrderResult,
             )
         }
     }
