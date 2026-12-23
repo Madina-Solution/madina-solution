@@ -59,6 +59,35 @@ async function main() {
     await client.connect();
     await client.query("BEGIN READ ONLY");
 
+    const schemasResult = await client.query(
+      `SELECT nspname AS schema_name
+       FROM pg_namespace
+       WHERE nspname NOT IN ('pg_catalog', 'information_schema')
+         AND nspname NOT LIKE 'pg_toast%'
+       ORDER BY nspname`
+    );
+    const userSchemas = schemasResult.rows.map((row) => row.schema_name);
+
+    const userRelationsResult = await client.query(
+      `SELECT n.nspname AS schema_name,
+              c.relname AS relation_name,
+              CASE c.relkind
+                WHEN 'r' THEN 'table'
+                WHEN 'p' THEN 'partitioned table'
+                WHEN 'v' THEN 'view'
+                WHEN 'm' THEN 'materialized view'
+                WHEN 'f' THEN 'foreign table'
+                ELSE c.relkind::text
+              END AS relation_type
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         AND n.nspname NOT LIKE 'pg_toast%'
+         AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+       ORDER BY n.nspname, c.relname`
+    );
+    const userRelations = userRelationsResult.rows;
+
     const tablesResult = await client.query(
       `SELECT table_name
        FROM information_schema.tables
@@ -83,26 +112,26 @@ async function main() {
       .filter((name) => !existingColumns.has(name));
 
     const constraintsResult = await client.query(
-      `SELECT t.relname AS table_name,
+      `SELECT n.nspname AS schema_name,
+              t.relname AS table_name,
               c.conname AS constraint_name,
               c.contype AS constraint_type,
               pg_get_constraintdef(c.oid) AS definition
        FROM pg_constraint c
        JOIN pg_class t ON t.oid = c.conrelid
        JOIN pg_namespace n ON n.oid = t.relnamespace
-       WHERE n.nspname = 'public'
-         AND t.relname = ANY($1::text[])
+       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         AND n.nspname NOT LIKE 'pg_toast%'
          AND c.contype IN ('f', 'p', 'u', 'c')
-       ORDER BY t.relname, c.contype, c.conname`,
-      [relevantTables]
+       ORDER BY n.nspname, t.relname, c.contype, c.conname`
     );
 
     const indexesResult = await client.query(
-      `SELECT tablename, indexname, indexdef
+      `SELECT schemaname, tablename, indexname, indexdef
        FROM pg_indexes
-       WHERE schemaname = 'public' AND tablename = ANY($1::text[])
-       ORDER BY tablename, indexname`,
-      [relevantTables]
+       WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+         AND schemaname NOT LIKE 'pg_toast%'
+       ORDER BY schemaname, tablename, indexname`
     );
 
     const journalRelation = await client.query(
@@ -130,6 +159,8 @@ async function main() {
     const report = {
       readOnly: true,
       businessRowsRead: false,
+      userSchemas,
+      userRelations,
       tables: { expected: relevantTables, present: presentTables },
       missingRequiredColumns: missingColumns,
       migrationJournal,
@@ -137,6 +168,14 @@ async function main() {
       indexes: indexesResult.rows,
     };
 
+    emitNotice(
+      "Preflight: user schemas",
+      userSchemas.join(", ") || "none"
+    );
+    emitNotice(
+      "Preflight: user relations",
+      JSON.stringify(userRelations)
+    );
     emitNotice(
       "Preflight: tables",
       `present ${presentTables.length}/${relevantTables.length}; ${presentTables.join(", ") || "none"}`
