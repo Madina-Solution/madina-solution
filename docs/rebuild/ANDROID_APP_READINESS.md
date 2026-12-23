@@ -3,7 +3,7 @@
 **Status:** Native catalogue + account + cart + server quote + bank-transfer order submission; not ready for a transactional production release  
 **Repository:** `Madina-Solution/madina-solution`  
 **Branch reviewed:** `rebuild/phase-0-quality-gates`  
-**Source snapshot reviewed:** `381fe4d1f2125b1650be753cbbd409a064819682`  
+**Source snapshot reviewed:** `cd6c3fee89de6ae6851f73275d3b489c4b91dd5a`  
 **Application ID:** `com.madinasolution.android`  
 **Current Android target SDK:** `36`
 
