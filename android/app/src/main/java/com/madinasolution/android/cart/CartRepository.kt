@@ -14,6 +14,12 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class PersistedOrderAttempt(
+    val idempotencyKey: String,
+    val request: CreateOrderRequest,
+    val reused: Boolean,
+)
+
 class CartRepository @Inject constructor(
     private val checkoutApi: CheckoutApi,
     private val ordersApi: OrdersApi,
@@ -38,9 +44,36 @@ class CartRepository @Inject constructor(
         encryptedCartStore.save(items)
     }
 
-    suspend fun getOrCreateOrderKey(): String = withContext(Dispatchers.IO) {
-        encryptedCartStore.loadOrderKey() ?: UUID.randomUUID().toString().also(encryptedCartStore::saveOrderKey)
+    suspend fun loadPendingOrderAttempt(): PersistedOrderAttempt? = withContext(Dispatchers.IO) {
+        val key = encryptedCartStore.loadOrderKey()
+        val request = encryptedCartStore.loadOrderRequest()
+        if (key == null || request == null) {
+            encryptedCartStore.clearOrderKey()
+            null
+        } else {
+            PersistedOrderAttempt(key, request, reused = true)
+        }
     }
+
+    suspend fun getOrCreateOrderAttempt(request: CreateOrderRequest): PersistedOrderAttempt =
+        withContext(Dispatchers.IO) {
+            val existingKey = encryptedCartStore.loadOrderKey()
+            val existingRequest = encryptedCartStore.loadOrderRequest()
+            if (existingKey != null && existingRequest != null) {
+                return@withContext PersistedOrderAttempt(existingKey, existingRequest, reused = true)
+            }
+
+            encryptedCartStore.clearOrderKey()
+            val newKey = UUID.randomUUID().toString()
+            try {
+                encryptedCartStore.saveOrderKey(newKey)
+                encryptedCartStore.saveOrderRequest(request)
+            } catch (error: Exception) {
+                encryptedCartStore.clearOrderKey()
+                throw error
+            }
+            PersistedOrderAttempt(newKey, request, reused = false)
+        }
 
     suspend fun clearOrderKey() = withContext(Dispatchers.IO) {
         encryptedCartStore.clearOrderKey()
