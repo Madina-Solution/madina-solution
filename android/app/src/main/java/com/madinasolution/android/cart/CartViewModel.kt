@@ -37,6 +37,7 @@ data class CartUiState(
     val isSubmitting: Boolean = false,
     val orderResult: CreatedOrder? = null,
     val orderPaymentMethod: com.madinasolution.core.network.CheckoutPaymentMethod? = null,
+    val hasPendingOrderAttempt: Boolean = false,
     val error: String? = null,
     val optionsError: String? = null,
 )
@@ -68,10 +69,20 @@ class CartViewModel @Inject constructor(
                 persistenceError = "Keranjang tersimpan tidak dapat dibaca. Perubahan baru tetap dapat dilakukan di sesi ini."
                 emptyList()
             }
+            val pendingAttempt = try {
+                repository.loadPendingOrderAttempt()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                persistenceError = persistenceError
+                    ?: "Detail checkout tersimpan tidak dapat dibaca. Periksa kembali data sebelum membuat pesanan baru."
+                null
+            }
             val current = _state.value
             _state.value = current.copy(
                 items = if (cartInteractedBeforeRestore) current.items else restored,
                 isLoading = false,
+                hasPendingOrderAttempt = pendingAttempt != null,
                 error = persistenceError,
             )
 
@@ -268,49 +279,40 @@ class CartViewModel @Inject constructor(
             _state.value = snapshot.copy(error = "Keranjang masih kosong.")
             return
         }
-        if (snapshot.paymentMethodId.isNullOrBlank()) {
-            _state.value = snapshot.copy(error = "Pilih metode pembayaran transfer bank terlebih dahulu.")
-            return
-        }
-        val selectedPaymentMethod = snapshot.checkoutOptions?.paymentMethods
-            ?.firstOrNull { it.id == snapshot.paymentMethodId }
-        if (selectedPaymentMethod?.type != "bank_transfer") {
-            _state.value = snapshot.copy(error = "Metode pembayaran ini belum didukung pada checkout Android.")
-            return
-        }
-        if (snapshot.deliveryMethod == "delivery" &&
-            (snapshot.shippingMethodId.isNullOrBlank() || address == null)
-        ) {
-            _state.value = snapshot.copy(error = "Lengkapi alamat dan metode pengiriman.")
-            return
-        }
-        if (snapshot.isQuoting || snapshot.quote == null) {
-            _state.value = snapshot.copy(error = "Tunggu sampai harga berhasil dihitung dari server.")
-            return
+
+        if (!snapshot.hasPendingOrderAttempt) {
+            if (snapshot.paymentMethodId.isNullOrBlank()) {
+                _state.value = snapshot.copy(error = "Pilih metode pembayaran transfer bank terlebih dahulu.")
+                return
+            }
+            val selectedPaymentMethod = snapshot.checkoutOptions?.paymentMethods
+                ?.firstOrNull { it.id == snapshot.paymentMethodId }
+            if (selectedPaymentMethod?.type != "bank_transfer") {
+                _state.value = snapshot.copy(error = "Metode pembayaran ini belum didukung pada checkout Android.")
+                return
+            }
+            if (snapshot.deliveryMethod == "delivery" &&
+                (snapshot.shippingMethodId.isNullOrBlank() || address == null)
+            ) {
+                _state.value = snapshot.copy(error = "Lengkapi alamat dan metode pengiriman.")
+                return
+            }
+            if (snapshot.isQuoting || snapshot.quote == null) {
+                _state.value = snapshot.copy(error = "Tunggu sampai harga berhasil dihitung dari server.")
+                return
+            }
         }
 
         _state.value = snapshot.copy(isSubmitting = true, error = null)
         viewModelScope.launch {
+            var persistedAttempt = snapshot.hasPendingOrderAttempt
             try {
-                // Wait for all queued cart writes before creating the key.
-                // saveCart clears any previous key when the payload changes;
-                // the key generated below must therefore be the last write
-                // before the network request and survive an ambiguous retry.
-                val submitRevision = cartPersistenceRevision
-                cartPersistenceMutex.withLock {
-                    if (submitRevision == cartPersistenceRevision) {
-                        repository.persistCartForSubmission(snapshot.items)
-                    }
-                    // Invalidate queued autosaves from earlier edits. They
-                    // must not run after this point and clear the retained key.
-                    cartPersistenceRevision += 1
-                }
-                val idempotencyKey = repository.getOrCreateOrderKey()
-                val request = CreateOrderRequest(
+                val requestedPayload = CreateOrderRequest(
                     customer = customer,
                     address = if (snapshot.deliveryMethod == "delivery") address else null,
                     deliveryMethod = snapshot.deliveryMethod,
-                    paymentMethodId = snapshot.paymentMethodId,
+                    paymentMethodId = snapshot.paymentMethodId
+                        ?: snapshot.checkoutOptions?.paymentMethods?.firstOrNull { it.type == "bank_transfer" }?.id.orEmpty(),
                     shippingMethodId = if (snapshot.deliveryMethod == "delivery") snapshot.shippingMethodId else null,
                     items = snapshot.items.map { item ->
                         OrderItemRequest(
@@ -325,16 +327,33 @@ class CartViewModel @Inject constructor(
                     couponCode = snapshot.appliedCouponCode,
                 )
 
-                val response = repository.createOrder(idempotencyKey, request)
+                // Persist the exact request and key before network I/O. An
+                // ambiguous failure or process death must replay this payload,
+                // not rebuild it from potentially empty/re-edited form fields.
+                val submitRevision = cartPersistenceRevision
+                cartPersistenceMutex.withLock {
+                    if (submitRevision == cartPersistenceRevision) {
+                        repository.persistCartForSubmission(snapshot.items)
+                    }
+                    cartPersistenceRevision += 1
+                }
+                val attempt = repository.getOrCreateOrderAttempt(requestedPayload)
+                persistedAttempt = true
+                _state.value = _state.value.copy(hasPendingOrderAttempt = true)
+
+                val response = repository.createOrder(attempt.idempotencyKey, attempt.request)
                 if (!response.isSuccessful) {
                     val payload = response.errorBody()?.string().orEmpty()
                     val message = runCatching {
                         json.decodeFromString<com.madinasolution.core.network.OrderCreationResponse>(payload).error?.message
                     }.getOrNull()
-                    // A definitive 4xx means the payload was rejected; after
-                    // correction a fresh request must use a new idempotency key.
-                    // Keep the key for 5xx/network failures where commit state is unknown.
-                    if (response.code() in 400..499) repository.clearOrderKey()
+                    // A definitive 4xx means the request was rejected. A 5xx
+                    // or transport failure is ambiguous and keeps the exact
+                    // encrypted attempt for a safe replay.
+                    if (response.code() in 400..499) {
+                        repository.clearOrderKey()
+                        persistedAttempt = false
+                    }
                     throw CartException(message ?: "Pesanan belum dapat dibuat (HTTP ${response.code()}).")
                 }
 
@@ -351,6 +370,7 @@ class CartViewModel @Inject constructor(
                     isSubmitting = false,
                     orderResult = order,
                     orderPaymentMethod = body.paymentMethod,
+                    hasPendingOrderAttempt = false,
                     error = null,
                 )
             } catch (cancelled: CancellationException) {
@@ -358,14 +378,15 @@ class CartViewModel @Inject constructor(
             } catch (error: Exception) {
                 _state.value = _state.value.copy(
                     isSubmitting = false,
-                    error = error.message ?: "Pesanan belum dapat dikirim. Ulangi dengan data yang sama agar tidak membuat pesanan ganda.",
+                    hasPendingOrderAttempt = persistedAttempt,
+                    error = error.message ?: "Pesanan belum dapat dikirim. Aplikasi akan mempertahankan data untuk percobaan ulang yang sama.",
                 )
             }
         }
     }
 
     fun dismissOrderResult() {
-        _state.value = _state.value.copy(orderResult = null, orderPaymentMethod = null, error = null)
+        _state.value = _state.value.copy(orderResult = null, orderPaymentMethod = null, hasPendingOrderAttempt = false, error = null)
     }
 
     private companion object {
