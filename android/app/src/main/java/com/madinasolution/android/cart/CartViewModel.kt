@@ -51,6 +51,7 @@ class CartViewModel @Inject constructor(
     private var quoteJob: Job? = null
     private var cartInteractedBeforeRestore = false
     private val cartPersistenceMutex = Mutex()
+    private var cartPersistenceRevision = 0L
 
     init {
         restoreAndLoadOptions()
@@ -97,6 +98,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun addItem(item: CartItemDraft) {
+        if (_state.value.isSubmitting) return
         val current = _state.value.items
         if (current.size >= MAX_CART_LINES) {
             _state.value = _state.value.copy(error = "Keranjang dibatasi maksimal $MAX_CART_LINES item.")
@@ -107,21 +109,24 @@ class CartViewModel @Inject constructor(
     }
 
     fun updateQuantity(lineId: String, quantity: Int) {
+        if (_state.value.isSubmitting) return
         val item = _state.value.items.firstOrNull { it.lineId == lineId } ?: return
         if (quantity < item.minOrder || quantity > MAX_QUANTITY) return
         updateItems(_state.value.items.map { if (it.lineId == lineId) it.copy(quantity = quantity) else it })
     }
 
     fun removeItem(lineId: String) {
+        if (_state.value.isSubmitting) return
         updateItems(_state.value.items.filterNot { it.lineId == lineId })
     }
 
     fun clearCart() {
+        if (_state.value.isSubmitting) return
         updateItems(emptyList())
     }
 
     fun setDeliveryMethod(value: String) {
-        if (value != "pickup" && value != "delivery") return
+        if (_state.value.isSubmitting || (value != "pickup" && value != "delivery")) return
         _state.value = _state.value.copy(
             deliveryMethod = value,
             error = null,
@@ -130,12 +135,14 @@ class CartViewModel @Inject constructor(
     }
 
     fun setShippingMethod(id: String) {
+        if (_state.value.isSubmitting) return
         if (_state.value.checkoutOptions?.shippingMethods?.none { it.id == id } != false) return
         _state.value = _state.value.copy(shippingMethodId = id, error = null)
         refreshQuote()
     }
 
     fun setPaymentMethod(id: String) {
+        if (_state.value.isSubmitting) return
         val selected = _state.value.checkoutOptions?.paymentMethods?.firstOrNull { it.id == id } ?: return
         // Native gateway initiation does not yet have a server-side payment
         // idempotency contract. Bank transfer is created in the order
@@ -145,16 +152,19 @@ class CartViewModel @Inject constructor(
     }
 
     fun updateCouponInput(value: String) {
+        if (_state.value.isSubmitting) return
         _state.value = _state.value.copy(couponInput = value.take(50))
     }
 
     fun applyCoupon() {
+        if (_state.value.isSubmitting) return
         val code = _state.value.couponInput.trim().uppercase()
         _state.value = _state.value.copy(appliedCouponCode = code.ifBlank { null }, error = null)
         refreshQuote()
     }
 
     fun removeCoupon() {
+        if (_state.value.isSubmitting) return
         _state.value = _state.value.copy(appliedCouponCode = null, couponInput = "", error = null)
         refreshQuote()
     }
@@ -179,11 +189,15 @@ class CartViewModel @Inject constructor(
     }
 
     private fun updateItems(items: List<CartItemDraft>) {
+        if (_state.value.isSubmitting) return
         cartInteractedBeforeRestore = true
+        val revision = ++cartPersistenceRevision
         _state.value = _state.value.copy(items = items, error = null)
         viewModelScope.launch {
             try {
-                cartPersistenceMutex.withLock { repository.saveCart(items) }
+                cartPersistenceMutex.withLock {
+                    if (revision == cartPersistenceRevision) repository.saveCart(items)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -282,7 +296,15 @@ class CartViewModel @Inject constructor(
                 // saveCart clears any previous key when the payload changes;
                 // the key generated below must therefore be the last write
                 // before the network request and survive an ambiguous retry.
-                cartPersistenceMutex.withLock { repository.saveCart(snapshot.items) }
+                val submitRevision = cartPersistenceRevision
+                cartPersistenceMutex.withLock {
+                    if (submitRevision == cartPersistenceRevision) {
+                        repository.persistCartForSubmission(snapshot.items)
+                    }
+                    // Invalidate queued autosaves from earlier edits. They
+                    // must not run after this point and clear the retained key.
+                    cartPersistenceRevision += 1
+                }
                 val idempotencyKey = repository.getOrCreateOrderKey()
                 val request = CreateOrderRequest(
                     customer = customer,
